@@ -507,21 +507,6 @@
       <span class="link-divider">•</span>
       <button id="link-missing" class="plan-link" onclick="openContactModal()">Missing?</button>
     </div>
-
-    <div style="margin-top: 16px; display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.8); padding: 6px 14px; border-radius: 20px; border: 1px solid #e0e0e0; box-shadow: 0 2px 8px rgba(0,0,0,0.02);">
-      <button onclick="prevTrack()" style="background:none; border:none; cursor:pointer; padding:4px;" title="Previous Track">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="#6c757d"><path d="M6 6h2v12H6zm3.5 6L18 6v12z"/></svg>
-      </button>
-      <button id="play-pause-btn" onclick="togglePlay()" style="background:none; border:none; cursor:pointer; padding:4px;" title="Play/Pause">
-        <svg id="play-icon" width="20" height="20" viewBox="0 0 24 24" fill="#000000"><path d="M8 5v14l11-7z"/></svg>
-        <svg id="pause-icon" width="20" height="20" viewBox="0 0 24 24" fill="#000000" style="display:none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-      </button>
-      <button onclick="nextTrack()" style="background:none; border:none; cursor:pointer; padding:4px;" title="Skip Track">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="#6c757d"><path d="M6 18V6l8.5 6zm10-12h2v12h-2z"/></svg>
-      </button>
-      <span id="track-title" style="font-size: 11px; font-weight: 600; color: #495057; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Track 1</span>
-      <audio id="bg-audio" preload="auto" loop></audio>
-    </div>
   </div>
 
   <div id="plan-modal" class="modal" onclick="closeOutsideModal(event, 'plan-modal')">
