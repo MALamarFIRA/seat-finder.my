@@ -1,0 +1,16 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//MALamarFIRA//Wedding//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:malamarfira-wedding-20270501@malamarfira
+SEQUENCE:0
+DTSTAMP:20261204T000000Z
+DTSTART:20270501T020000Z
+DTEND:20270501T053000Z
+SUMMARY:Wedding Day - Akmal & Musfirah #MALamarFira
+LOCATION:Eastwood Valley Golf & Country Club\, Miri\, Sarawak
+DESCRIPTION:We are getting married! We look forward to celebrating our special day with you.
+END:VEVENT
+END:VCALENDAR
