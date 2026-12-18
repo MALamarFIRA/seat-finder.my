@@ -360,7 +360,7 @@ function renderGuestList() {
   state.guests.forEach(g => {
     const me = norm(g.name) === norm(state.guestName);
     html += `<li class="${me ? 'me' : ''}"><span>${esc(g.name)}</span>` +
-            (g.pax > 1 ? `<span class="pax">${g.pax} ${esc(lp.paxUnit)}</span>` : '') + `</li>`;
+            `<span class="pax">${g.pax} ${esc(lp.paxUnit)}</span></li>`;
   });
   html += '</ul>';
   guestListBox.innerHTML = html;
