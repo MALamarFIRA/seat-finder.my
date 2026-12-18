@@ -444,7 +444,7 @@ function tableSVG(t, hl) {
   const stroke = hl ? '#7a6208' : '#adb5bd';
   const txt = hl ? '#ffffff' : '#495057';
   const seatFill = hl ? '#d9c35b' : '#ced4da';
-  let out = '';
+  let out = t.r ? `<g transform="rotate(${t.r} ${cx} ${cy})">` : '';
 
   if (hl) {
     out += t.shape === 'rect'
@@ -469,12 +469,21 @@ function tableSVG(t, hl) {
     : `<ellipse cx="${cx}" cy="${cy}" rx="${t.w / 2}" ry="${t.h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${hl ? 4 : 2}"/>`;
 
   const fs = Math.max(12, Math.min(t.w, t.h) * 0.38);
+  if (t.r) out += '</g>';
   out += `<text x="${cx}" y="${cy + 1}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="700" fill="${txt}">${esc(t.label || t.id)}</text>`;
   return out;
 }
 
 // Shortest route from the entrance to the table that walks around other tables and the stage
 // (A* on a 10px grid, small penalty for turns so the path stays tidy)
+function bbox(t) {
+  const r = (t.r || 0) * Math.PI / 180;
+  if (!r) return t;
+  const c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r));
+  const w = t.w * c + t.h * s, h = t.w * s + t.h * c;
+  return { x: t.x + t.w / 2 - w / 2, y: t.y + t.h / 2 - h / 2, w: w, h: h };
+}
+
 function findRoute(L, target) {
   const ent = L.entrance;
   if (!ent) return null;
@@ -485,7 +494,7 @@ function findRoute(L, target) {
     const r0 = Math.max(0, Math.floor((o.y - pad) / S)), r1 = Math.min(rows - 1, Math.floor((o.y + o.h + pad) / S));
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) blocked[r * cols + c] = 1;
   };
-  L.tables.forEach(t => { if (t !== target) mark(t, 16); });
+  L.tables.forEach(t => { if (t !== target) mark(bbox(t), 16); });
   if (L.stage) mark(L.stage, 4);
 
   const cellOf = (x, y) => Math.min(rows - 1, Math.max(0, Math.floor(y / S))) * cols + Math.min(cols - 1, Math.max(0, Math.floor(x / S)));
@@ -555,7 +564,8 @@ function findRoute(L, target) {
 
   // stop the arrow just before the table (and its seats)
   const m = 12;
-  const inTarget = (x, y) => x >= target.x - m && x <= target.x + target.w + m && y >= target.y - m && y <= target.y + target.h + m;
+  const tb = bbox(target);
+  const inTarget = (x, y) => x >= tb.x - m && x <= tb.x + tb.w + m && y >= tb.y - m && y <= tb.y + tb.h + m;
   const pts = [];
   for (const c of cells) {
     const x = (c % cols) * S + S / 2, y = Math.floor(c / cols) * S + S / 2;
