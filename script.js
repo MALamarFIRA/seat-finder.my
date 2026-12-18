@@ -432,13 +432,21 @@ function walkerSVG(pts) {
 }
 
 function carpetSVG(d) {
-  const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+  let cx = d.x + d.w / 2, cy = d.y + d.h / 2;
   const col = /^#[0-9a-f]{6}$/i.test(d.color || '') ? d.color : '#c92a2a';
   const n = parseInt(col.slice(1), 16);
   const light = (((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000) > 150;
   const attrs = ` fill="${col}" fill-opacity=".85" stroke="rgba(0,0,0,.25)" stroke-width="1.5"`;
   let shp;
-  if (d.shape === 'oval') {
+  if (d.shape === 'freeform' && Array.isArray(d.pts) && d.pts.length > 2) {
+    let a = 0, sx = 0, sy = 0;
+    for (let i = 0; i < d.pts.length; i++) {
+      const p = d.pts[i], q = d.pts[(i + 1) % d.pts.length], f = p[0] * q[1] - q[0] * p[1];
+      a += f; sx += (p[0] + q[0]) * f; sy += (p[1] + q[1]) * f;
+    }
+    if (Math.abs(a) > 1e-6) { cx = d.x + sx / (3 * a); cy = d.y + sy / (3 * a); }
+    shp = `<polygon transform="translate(${d.x} ${d.y})" points="${d.pts.map(q => q.join(',')).join(' ')}" stroke-linejoin="round"${attrs}/>`;
+  } else if (d.shape === 'oval') {
     shp = `<ellipse cx="${cx}" cy="${cy}" rx="${d.w / 2}" ry="${d.h / 2}"${attrs}/>`;
   } else {
     const rad = d.shape === 'rounded' ? Math.min(d.radius == null ? 24 : d.radius, Math.min(d.w, d.h) / 2) : 0;
@@ -446,7 +454,7 @@ function carpetSVG(d) {
   }
   const fs = Math.max(12, Math.min(22, Math.min(d.w, d.h) * 0.3));
   const txt = d.label ? `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="600" fill="${light ? '#212529' : '#ffffff'}">${esc(d.label)}</text>` : '';
-  return `<g transform="rotate(${d.r || 0} ${cx} ${cy})">${shp}</g>${txt}`;
+  return `<g transform="rotate(${d.r || 0} ${d.x + d.w / 2} ${d.y + d.h / 2})">${shp}</g>${txt}`;
 }
 
 function labelBox(o, fill, textColor, stroke) {
