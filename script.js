@@ -508,7 +508,35 @@ function bbox(t) {
   return { x: t.x + t.w / 2 - w / 2, y: t.y + t.h / 2 - h / 2, w: w, h: h };
 }
 
+// Is point (x, y) on / within `pad` of a carpet?
+function inCarpet(d, x, y, pad) {
+  if (d.shape === 'freeform' && Array.isArray(d.pts) && d.pts.length > 2) {
+    const px = x - d.x, py = y - d.y, P = d.pts;
+    let inside = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const a = P[i], b = P[j];
+      if ((a[1] > py) !== (b[1] > py) && px < (b[0] - a[0]) * (py - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+      const dx = b[0] - a[0], dy = b[1] - a[1], len2 = dx * dx + dy * dy;
+      let t = len2 ? ((px - a[0]) * dx + (py - a[1]) * dy) / len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      if (Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy)) <= pad) return true;
+    }
+    return inside;
+  }
+  const th = -(d.r || 0) * Math.PI / 180, cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+  const u = (x - cx) * Math.cos(th) - (y - cy) * Math.sin(th);
+  const v = (x - cx) * Math.sin(th) + (y - cy) * Math.cos(th);
+  if (d.shape === 'oval') return (u / (d.w / 2 + pad)) ** 2 + (v / (d.h / 2 + pad)) ** 2 <= 1;
+  return Math.abs(u) <= d.w / 2 + pad && Math.abs(v) <= d.h / 2 + pad;
+}
+
+// Route that stays off the carpets. If the carpets make that impossible
+// (e.g. an aisle splits the room), it falls back to crossing them as little as possible.
 function findRoute(L, target) {
+  return routeAStar(L, target, false) || routeAStar(L, target, true);
+}
+
+function routeAStar(L, target, crossCarpet) {
   const ent = L.entrance;
   if (!ent) return null;
   const S = 10, cols = Math.ceil(L.w / S), rows = Math.ceil(L.h / S);
@@ -520,6 +548,18 @@ function findRoute(L, target) {
   };
   L.tables.forEach(t => { if (t !== target) mark(bbox(t), 16); });
   if (L.stage) mark(L.stage, 4);
+
+  // carpets: cells the walker should not step on (free zone around the entrance and the target table)
+  const carpet = new Uint8Array(cols * rows);
+  const tb = bbox(target);
+  const near = (o, x, y, pad) => x >= o.x - pad && x <= o.x + o.w + pad && y >= o.y - pad && y <= o.y + o.h + pad;
+  (L.decor || []).forEach(d => {
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const x = c * S + S / 2, y = r * S + S / 2;
+      if (inCarpet(d, x, y, 6) && !near(ent, x, y, 20) && !near(tb, x, y, 30)) carpet[r * cols + c] = 1;
+    }
+  });
+  if (!crossCarpet) for (let i = 0; i < carpet.length; i++) if (carpet[i]) blocked[i] = 1;
 
   const cellOf = (x, y) => Math.min(rows - 1, Math.max(0, Math.floor(y / S))) * cols + Math.min(cols - 1, Math.max(0, Math.floor(x / S)));
   const start = cellOf(ent.x + ent.w / 2, ent.y + ent.h / 2);
@@ -571,7 +611,7 @@ function findRoute(L, target) {
       if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
       const nc = ny * cols + nx;
       if (blocked[nc]) continue;
-      const ng = g + 1 + (d !== -1 && d !== nd ? 4 : 0);
+      const ng = g + 1 + (d !== -1 && d !== nd ? 4 : 0) + (carpet[nc] ? 25 : 0);
       const nk = key(nc, nd);
       if (ng < (best.has(nk) ? best.get(nk) : Infinity)) {
         best.set(nk, ng);
@@ -586,9 +626,7 @@ function findRoute(L, target) {
   for (let k = endKey; k !== undefined; k = came.get(k)) cells.push(Math.floor(k / 5));
   cells.reverse();
 
-  // stop the arrow just before the table (and its seats)
   const m = 12;
-  const tb = bbox(target);
   const inTarget = (x, y) => x >= tb.x - m && x <= tb.x + tb.w + m && y >= tb.y - m && y <= tb.y + tb.h + m;
   const pts = [];
   for (const c of cells) {
@@ -598,7 +636,6 @@ function findRoute(L, target) {
   }
   if (pts.length < 2) return null;
 
-  // drop points that sit on a straight line
   const out = [pts[0]];
   for (let i = 1; i < pts.length - 1; i++) {
     const a = pts[i - 1], b = pts[i], c = pts[i + 1];
