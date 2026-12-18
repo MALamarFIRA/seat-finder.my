@@ -151,7 +151,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      margin-top: 8px;
+      margin: 0 0 16px 0;
       width: 100%;
       max-width: 450px;
     }
@@ -507,16 +507,6 @@
     </div>
   </div>
 
-  <div id="seating-display" class="seating-card">
-    <p id="user-assignment"></p>
-    <button id="view-more-btn" class="view-more-btn" onclick="toggleGuestList()"></button>
-    <div id="guest-list" class="guest-list"></div>
-  </div>
-  <div id="map-card" class="map-card">
-    <div id="map-container"></div>
-    <div id="map-legend" class="map-legend"></div>
-  </div>
-
   <div class="bottom-controls-wrapper">
     <div class="links-container">
       <button id="link-help" class="plan-link" onclick="openHelpModal()">How To Use</button>
@@ -525,6 +515,16 @@
       <span class="link-divider">•</span>
       <button id="link-missing" class="plan-link" onclick="openContactModal()">Missing?</button>
     </div>
+  </div>
+
+  <div id="seating-display" class="seating-card">
+    <p id="user-assignment"></p>
+    <button id="view-more-btn" class="view-more-btn" onclick="toggleGuestList()"></button>
+    <div id="guest-list" class="guest-list"></div>
+  </div>
+  <div id="map-card" class="map-card">
+    <div id="map-container"></div>
+    <div id="map-legend" class="map-legend"></div>
   </div>
 
   <div id="plan-modal" class="modal" onclick="closeOutsideModal(event, 'plan-modal')">
