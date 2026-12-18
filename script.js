@@ -38,7 +38,7 @@ const textLibrary = {
     viewLess: "View less",
     guestsTitle: "Seated at this table",
     paxUnit: "pax",
-    mapLegend: "Dashed line shows the way from the entrance"
+    mapLegend: "Follow the red person from the entrance to your table"
   },
   BM: {
     mainHeading: "Cari Tempat Duduk Anda",
@@ -63,7 +63,7 @@ const textLibrary = {
     viewLess: "Tutup",
     guestsTitle: "Tetamu di meja ini",
     paxUnit: "orang",
-    mapLegend: "Garisan putus-putus menunjukkan laluan dari pintu masuk"
+    mapLegend: "Ikut orang merah dari pintu masuk ke meja anda"
   },
   SWK: {
     mainHeading: "Carik Meja Kitak",
@@ -88,7 +88,7 @@ const textLibrary = {
     viewLess: "Tutup",
     guestsTitle: "Orang dudok rah meja tok",
     paxUnit: "orang",
-    mapLegend: "Garis putus-putus tok jalan dari pintu masok"
+    mapLegend: "Ikut orang merah dari pintu masok ke meja kitak"
   }
 };
 
@@ -403,14 +403,35 @@ function buildFloorPlanSVG(highlightId, withRoute, exportScale) {
 
   if (hl && withRoute) {
     const pts = findRoute(L, hl);
-    if (pts) {
-      s += `<polyline class="route" points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#e03131" stroke-width="4" stroke-dasharray="12 8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr)"/>`;
-    }
+    if (pts) s += walkerSVG(pts);
   }
   if (hl) s += tableSVG(hl, true);
 
   return s + '</svg>';
 }
+
+// Little person that walks entrance -> table, pauses, fades, loops
+function walkerSVG(pts) {
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const SPEED = 120;                       // floor units per second (lower = slower)
+  const walk = Math.max(3, len / SPEED);
+  const total = walk + 1.5;                // 1.5s pause at the table before looping
+  const f = (walk / total).toFixed(3);
+  const d = 'M' + pts.map(p => p.join(',')).join(' L');
+  return `<g>
+    <g>
+      <ellipse cx="0" cy="12" rx="9" ry="3" fill="#000" opacity=".18"/>
+      <rect x="-7" y="-6" width="14" height="18" rx="7" fill="#e03131" stroke="#fff" stroke-width="2"/>
+      <circle cx="0" cy="-13" r="7" fill="#e03131" stroke="#fff" stroke-width="2"/>
+      <animateTransform attributeName="transform" type="translate" values="0,0;0,-2;0,0" dur="0.5s" repeatCount="indefinite"/>
+    </g>
+    <animateMotion dur="${total.toFixed(1)}s" repeatCount="indefinite" path="${d}" calcMode="linear" keyPoints="0;1;1" keyTimes="0;${f};1"/>
+    <animate attributeName="opacity" values="1;1;0" keyTimes="0;${f};1" dur="${total.toFixed(1)}s" repeatCount="indefinite"/>
+  </g>`;
+}
+
+
 
 function labelBox(o, fill, textColor, stroke) {
   return `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="2"/>` +
