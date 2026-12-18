@@ -1,10 +1,18 @@
 // --- CONFIGURATION ---
-// This connects your GitHub front end directly to your Google Sheets backend engine
 const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyVwQL48uk27ApqlWu71qcm-12xilkSkiULCKOAAo0ZKWfAbSok9UGa9PhDByGm0I93/exec";
 
+// Route from entrance: always shown under the result box; set true to also show it in the Seat Plan popup / downloaded pass
+const SHOW_ROUTE_IN_PLAN_MODAL = false;
+const SHOW_ROUTE_IN_PASS = false;
+
 let allData = { headers: [], rows: [] };
+let layout = null;
 let uniqueNames = [];
 let currentLang = 'EN';
+
+// What the guest found (language independent; text is rebuilt from this)
+let state = { guestName: null, table: null, guests: [] };
+let guestListOpen = false;
 
 const textLibrary = {
   EN: {
@@ -25,7 +33,12 @@ const textLibrary = {
     helpNote: "*Names are not case-sensitive",
     contactTitle: "Contact",
     alertNoRecord: "No record found. Please select your name directly from the suggestions dropdown list or contact us.",
-    alertSetUrl: "Please set up a valid floor plan image URL first."
+    alertSetUrl: "Please set up a valid floor plan image URL first.",
+    viewMore: "View more",
+    viewLess: "View less",
+    guestsTitle: "Seated at this table",
+    paxUnit: "pax",
+    mapLegend: "Dashed line shows the way from the entrance"
   },
   BM: {
     mainHeading: "Cari Tempat Duduk Anda",
@@ -45,7 +58,12 @@ const textLibrary = {
     helpNote: "*Nama tidak membezakan huruf besar dan kecil",
     contactTitle: "Hubungi",
     alertNoRecord: "Rekod tidak ditemui. Sila pilih nama anda terus daripada senarai cadangan di bawah kotak carian atau hubungi kami.",
-    alertSetUrl: "Sila sediakan pautan URL imej pelan lantai yang sah terlebih dahulu."
+    alertSetUrl: "Sila sediakan pautan URL imej pelan lantai yang sah terlebih dahulu.",
+    viewMore: "Lihat lagi",
+    viewLess: "Tutup",
+    guestsTitle: "Tetamu di meja ini",
+    paxUnit: "orang",
+    mapLegend: "Garisan putus-putus menunjukkan laluan dari pintu masuk"
   },
   SWK: {
     mainHeading: "Carik Meja Kitak",
@@ -65,17 +83,24 @@ const textLibrary = {
     helpNote: "*Carian nama sik kesah huruf besar kah kecik",
     contactTitle: "Kontak",
     alertNoRecord: "Nama sik jumpa. Sila pilih nama kitak terus dari senarai cadangan di bawah atau kontak kamek",
-    alertSetUrl: "Sila sediakan pautan URL imej pelan lantai yang sah dolok."
+    alertSetUrl: "Sila sediakan pautan URL imej pelan lantai yang sah dolok.",
+    viewMore: "Nangga lagi",
+    viewLess: "Tutup",
+    guestsTitle: "Orang dudok rah meja tok",
+    paxUnit: "orang",
+    mapLegend: "Garis putus-putus tok jalan dari pintu masok"
   }
 };
-
-let currentDisplayName = textLibrary.EN.guestPlan;
-let currentDisplayTableMessage = textLibrary.EN.fallbackStatus;
 
 const searchInput = document.getElementById('search-input');
 const suggestionsBox = document.getElementById('suggestions-box');
 const seatingDisplay = document.getElementById('seating-display');
 const userAssignmentText = document.getElementById('user-assignment');
+const viewMoreBtn = document.getElementById('view-more-btn');
+const guestListBox = document.getElementById('guest-list');
+const mapCard = document.getElementById('map-card');
+const mapContainer = document.getElementById('map-container');
+const mapLegend = document.getElementById('map-legend');
 
 const planModal = document.getElementById('plan-modal');
 const helpModal = document.getElementById('help-modal');
@@ -84,26 +109,39 @@ const contactModal = document.getElementById('contact-modal');
 const popupNameElement = document.getElementById('popup-user-name');
 const popupTableElement = document.getElementById('popup-user-table');
 const floorPlanImg = document.getElementById('floor-plan-img');
+const planSvgContainer = document.getElementById('plan-svg-container');
 
 const toggleContainer = document.getElementById('lang-toggle');
 const pill = document.getElementById('glass-pill');
 
 let isDragging = false;
 let startX = 0;
-let currentTranslateX = 3; 
+let currentTranslateX = 3;
 let minX = 3;
-let maxX = 93; 
+let maxX = 93;
 
 const languageSlots = { 'EN': 3, 'BM': 48, 'SWK': 93 };
 
+// --- HELPERS ---
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function norm(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+function getDisplayName() { return state.guestName || textLibrary[currentLang].guestPlan; }
+function getTableMessage() {
+  const lp = textLibrary[currentLang];
+  return state.table === null ? lp.fallbackStatus : lp.tablePrefix + state.table;
+}
+function hasLayout() { return !!(layout && Array.isArray(layout.tables) && layout.tables.length > 0); }
+
 // --- RUN ENGINE ON LOAD ---
 window.onload = function() {
-  // Pull data through external REST API instead of google.script.run
   fetch(WEB_APP_URL)
     .then(response => response.json())
     .then(data => {
-      if(data && data.rows) {
+      if (data && data.rows) {
         allData = data;
+        layout = data.layout || null;
         uniqueNames = [...new Set(data.rows.map(row => row[0].toString().trim()))].sort();
       }
     })
@@ -111,17 +149,17 @@ window.onload = function() {
 
   applyLanguageUI();
   setupDraggablePill();
-  initPlayer(); 
 };
 
+// --- LANGUAGE TOGGLE ---
 function setupDraggablePill() {
-  if(!pill || !toggleContainer) return;
+  if (!pill || !toggleContainer) return;
   pill.addEventListener('pointerdown', dragStart);
   window.addEventListener('pointermove', dragMove);
   window.addEventListener('pointerup', dragEnd);
-  
+
   toggleContainer.addEventListener('click', function(e) {
-    if(e.target === pill) return;
+    if (e.target === pill) return;
     const rect = toggleContainer.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     let targetLang = 'EN';
@@ -133,7 +171,7 @@ function setupDraggablePill() {
 
 function dragStart(e) {
   isDragging = true;
-  e.preventDefault(); 
+  e.preventDefault();
   startX = e.pageX - currentTranslateX;
   pill.classList.remove('snap-transition');
   pill.setPointerCapture(e.pointerId);
@@ -174,20 +212,8 @@ function setLanguage(selectedLang) {
   if (currentLang === selectedLang) return;
   currentLang = selectedLang;
   toggleContainer.setAttribute('data-active-lang', selectedLang);
-  
-  if (currentDisplayName === textLibrary.EN.guestPlan || currentDisplayName === textLibrary.BM.guestPlan || currentDisplayName === textLibrary.SWK.guestPlan) {
-    currentDisplayName = textLibrary[currentLang].guestPlan;
-  }
-  if (currentDisplayTableMessage === textLibrary.EN.fallbackStatus || currentDisplayTableMessage === textLibrary.BM.fallbackStatus || currentDisplayTableMessage === textLibrary.SWK.fallbackStatus) {
-    currentDisplayTableMessage = textLibrary[currentLang].fallbackStatus;
-  } else {
-    const currentTableNumber = userAssignmentText.textContent.replace(textLibrary.EN.tablePrefix, "").replace(textLibrary.BM.tablePrefix, "").replace(textLibrary.SWK.tablePrefix, "");
-    currentDisplayTableMessage = textLibrary[currentLang].tablePrefix + currentTableNumber;
-  }
   applyLanguageUI();
-  if (seatingDisplay.style.display === 'block') {
-    userAssignmentText.textContent = currentDisplayTableMessage;
-  }
+  if (state.table !== null) renderResultText();
 }
 
 function applyLanguageUI() {
@@ -205,6 +231,8 @@ function applyLanguageUI() {
   document.getElementById('close-help-btn').textContent = langPack.closeHelpBtn;
   document.getElementById('contact-title').textContent = langPack.contactTitle;
   document.getElementById('close-contact-btn').textContent = langPack.closeBtn;
+  viewMoreBtn.textContent = guestListOpen ? langPack.viewLess : langPack.viewMore;
+  mapLegend.textContent = langPack.mapLegend;
 
   const helpStepsList = document.getElementById('help-steps');
   helpStepsList.innerHTML = '';
@@ -215,6 +243,7 @@ function applyLanguageUI() {
   });
 }
 
+// --- SEARCH SUGGESTIONS ---
 searchInput.addEventListener('input', function() {
   const query = this.value.toLowerCase().trim();
   suggestionsBox.innerHTML = '';
@@ -243,9 +272,18 @@ document.addEventListener('click', function(e) {
   if (!searchInput.contains(e.target)) suggestionsBox.style.display = 'none';
 });
 
+// --- MODALS ---
 function openPlanModal() {
-  popupNameElement.textContent = currentDisplayName;
-  popupTableElement.textContent = currentDisplayTableMessage;
+  popupNameElement.textContent = getDisplayName();
+  popupTableElement.textContent = getTableMessage();
+  if (hasLayout()) {
+    planSvgContainer.innerHTML = buildFloorPlanSVG(state.table, SHOW_ROUTE_IN_PLAN_MODAL && state.table !== null);
+    planSvgContainer.style.display = 'block';
+    floorPlanImg.style.display = 'none';
+  } else {
+    planSvgContainer.style.display = 'none';
+    floorPlanImg.style.display = '';
+  }
   planModal.style.display = 'flex';
 }
 function openHelpModal() { helpModal.style.display = 'flex'; }
@@ -265,13 +303,15 @@ function closeOutsideModal(event, id) {
   if (event.target === targetModal) targetModal.style.display = 'none';
 }
 
+// --- FIND TABLE ---
 function displayUserData() {
   const selectedName = searchInput.value.trim().toLowerCase();
   const langPack = textLibrary[currentLang];
   seatingDisplay.style.display = 'none';
+  mapCard.style.display = 'none';
   userAssignmentText.textContent = '';
-  currentDisplayName = langPack.guestPlan;
-  currentDisplayTableMessage = langPack.fallbackStatus;
+  guestListOpen = false;
+  state = { guestName: null, table: null, guests: [] };
 
   if (!selectedName || !allData.rows) return;
   const tableColumnIndex = allData.headers.findIndex(header => header.toString().trim().toLowerCase() === 'table');
@@ -281,28 +321,251 @@ function displayUserData() {
   }
   const matchedRow = allData.rows.find(row => row[0].toString().trim().toLowerCase() === selectedName);
   if (matchedRow) {
-    const exactName = matchedRow[0];
-    const tableName = matchedRow[tableColumnIndex];
-    currentDisplayName = exactName;
-    currentDisplayTableMessage = langPack.tablePrefix + tableName;
-    userAssignmentText.textContent = currentDisplayTableMessage;
+    const tableName = String(matchedRow[tableColumnIndex]).trim();
+    state.guestName = matchedRow[0];
+    state.table = tableName || 'TBD';
+    state.guests = tableName ? getGuestsAtTable(tableName, tableColumnIndex) : [];
+    renderResultText();
     seatingDisplay.style.display = 'block';
+    renderMap();
   } else {
     alert(langPack.alertNoRecord);
   }
 }
 
-function downloadSeatingPassImage() {
-  const imgSource = document.getElementById('floor-plan-img');
-  const langPack = textLibrary[currentLang];
-  if (!imgSource.src || imgSource.src.includes("YOUR_IMAGE_URL_HERE") || imgSource.src.endsWith('/0')) {
-    alert(langPack.alertSetUrl);
+// Everyone on the same table (+ pax if the Seat sheet has a column with "pax" in its header, otherwise 1 each)
+function getGuestsAtTable(tableName, tableIdx) {
+  const paxIdx = allData.headers.findIndex(h => /pax/i.test(String(h)));
+  return allData.rows
+    .filter(r => norm(r[tableIdx]) === norm(tableName))
+    .map(r => ({
+      name: String(r[0]).trim(),
+      pax: paxIdx > -1 ? (parseInt(r[paxIdx], 10) || 1) : 1
+    }));
+}
+
+function renderResultText() {
+  userAssignmentText.textContent = getTableMessage();
+  const hasGuests = state.guests.length > 0;
+  viewMoreBtn.style.display = hasGuests ? 'inline-block' : 'none';
+  guestListBox.classList.toggle('open', hasGuests && guestListOpen);
+  viewMoreBtn.textContent = guestListOpen ? textLibrary[currentLang].viewLess : textLibrary[currentLang].viewMore;
+  renderGuestList();
+}
+
+function renderGuestList() {
+  const lp = textLibrary[currentLang];
+  const total = state.guests.reduce((sum, g) => sum + g.pax, 0);
+  let html = `<div class="guest-list-head">${esc(lp.guestsTitle)} &middot; ${total} ${esc(lp.paxUnit)}</div><ul>`;
+  state.guests.forEach(g => {
+    const me = norm(g.name) === norm(state.guestName);
+    html += `<li class="${me ? 'me' : ''}"><span>${esc(g.name)}</span>` +
+            (g.pax > 1 ? `<span class="pax">${g.pax} ${esc(lp.paxUnit)}</span>` : '') + `</li>`;
+  });
+  html += '</ul>';
+  guestListBox.innerHTML = html;
+}
+
+function toggleGuestList() {
+  guestListOpen = !guestListOpen;
+  renderResultText();
+}
+
+// Floor plan under the result box (highlight + route from entrance)
+function renderMap() {
+  if (!hasLayout() || state.table === null || !findTable(state.table)) {
+    mapCard.style.display = 'none';
     return;
   }
+  mapContainer.innerHTML = buildFloorPlanSVG(state.table, true);
+  mapLegend.textContent = textLibrary[currentLang].mapLegend;
+  mapCard.style.display = 'block';
+}
+
+// --- FLOOR PLAN (SVG) ---
+function findTable(id) {
+  return layout && layout.tables ? layout.tables.find(t => norm(t.id) === norm(id)) : null;
+}
+
+function buildFloorPlanSVG(highlightId, withRoute, exportScale) {
+  const L = layout;
+  const hl = highlightId !== null && highlightId !== undefined ? findTable(highlightId) : null;
+  const sz = exportScale ? ` width="${L.w * exportScale}" height="${L.h * exportScale}"` : '';
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L.w} ${L.h}"${sz} font-family="Arial, Helvetica, sans-serif">`;
+  s += `<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#e03131"/></marker></defs>`;
+  s += `<style>@keyframes dash{to{stroke-dashoffset:-36}}.route{animation:dash 1.2s linear infinite}@keyframes pulse{50%{opacity:.25}}.pulse{animation:pulse 1.4s ease-in-out infinite}</style>`;
+  s += `<rect width="${L.w}" height="${L.h}" rx="12" fill="#fafafa" stroke="#dee2e6"/>`;
+
+  if (L.stage) s += labelBox(L.stage, '#e9ecef', '#495057', '#ced4da');
+  if (L.entrance) s += labelBox(L.entrance, '#212529', '#ffffff', '#212529');
+
+  L.tables.forEach(t => { if (t !== hl) s += tableSVG(t, false); });
+
+  if (hl && withRoute) {
+    const pts = findRoute(L, hl);
+    if (pts) {
+      s += `<polyline class="route" points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#e03131" stroke-width="4" stroke-dasharray="12 8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr)"/>`;
+    }
+  }
+  if (hl) s += tableSVG(hl, true);
+
+  return s + '</svg>';
+}
+
+function labelBox(o, fill, textColor, stroke) {
+  return `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="2"/>` +
+         `<text x="${o.x + o.w / 2}" y="${o.y + o.h / 2}" text-anchor="middle" dominant-baseline="middle" font-size="18" font-weight="600" fill="${textColor}">${esc(o.label)}</text>`;
+}
+
+function tableSVG(t, hl) {
+  const cx = t.x + t.w / 2, cy = t.y + t.h / 2;
+  const fill = hl ? '#b59410' : '#ffffff';
+  const stroke = hl ? '#7a6208' : '#adb5bd';
+  const txt = hl ? '#ffffff' : '#495057';
+  const seatFill = hl ? '#d9c35b' : '#ced4da';
+  let out = '';
+
+  if (hl) {
+    out += t.shape === 'rect'
+      ? `<rect class="pulse" x="${t.x - 14}" y="${t.y - 22}" width="${t.w + 28}" height="${t.h + 44}" rx="18" fill="#b59410" opacity=".35"/>`
+      : `<ellipse class="pulse" cx="${cx}" cy="${cy}" rx="${t.w / 2 + 20}" ry="${t.h / 2 + 20}" fill="#b59410" opacity=".35"/>`;
+  }
+
+  const n = t.seats || 0;
+  if (t.shape === 'rect') {
+    const top = Math.ceil(n / 2), bot = n - top;
+    for (let i = 0; i < top; i++) out += `<circle cx="${(t.x + t.w * (i + 0.5) / top).toFixed(1)}" cy="${t.y - 8}" r="5" fill="${seatFill}"/>`;
+    for (let i = 0; i < bot; i++) out += `<circle cx="${(t.x + t.w * (i + 0.5) / bot).toFixed(1)}" cy="${t.y + t.h + 8}" r="5" fill="${seatFill}"/>`;
+  } else {
+    for (let i = 0; i < n; i++) {
+      const a = (2 * Math.PI * i) / n - Math.PI / 2;
+      out += `<circle cx="${(cx + (t.w / 2 + 9) * Math.cos(a)).toFixed(1)}" cy="${(cy + (t.h / 2 + 9) * Math.sin(a)).toFixed(1)}" r="5" fill="${seatFill}"/>`;
+    }
+  }
+
+  out += t.shape === 'rect'
+    ? `<rect x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${hl ? 4 : 2}"/>`
+    : `<ellipse cx="${cx}" cy="${cy}" rx="${t.w / 2}" ry="${t.h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${hl ? 4 : 2}"/>`;
+
+  const fs = Math.max(12, Math.min(t.w, t.h) * 0.38);
+  out += `<text x="${cx}" y="${cy + 1}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="700" fill="${txt}">${esc(t.label || t.id)}</text>`;
+  return out;
+}
+
+// Shortest route from the entrance to the table that walks around other tables and the stage
+// (A* on a 10px grid, small penalty for turns so the path stays tidy)
+function findRoute(L, target) {
+  const ent = L.entrance;
+  if (!ent) return null;
+  const S = 10, cols = Math.ceil(L.w / S), rows = Math.ceil(L.h / S);
+  const blocked = new Uint8Array(cols * rows);
+  const mark = (o, pad) => {
+    const c0 = Math.max(0, Math.floor((o.x - pad) / S)), c1 = Math.min(cols - 1, Math.floor((o.x + o.w + pad) / S));
+    const r0 = Math.max(0, Math.floor((o.y - pad) / S)), r1 = Math.min(rows - 1, Math.floor((o.y + o.h + pad) / S));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) blocked[r * cols + c] = 1;
+  };
+  L.tables.forEach(t => { if (t !== target) mark(t, 16); });
+  if (L.stage) mark(L.stage, 4);
+
+  const cellOf = (x, y) => Math.min(rows - 1, Math.max(0, Math.floor(y / S))) * cols + Math.min(cols - 1, Math.max(0, Math.floor(x / S)));
+  const start = cellOf(ent.x + ent.w / 2, ent.y + ent.h / 2);
+  const goal = cellOf(target.x + target.w / 2, target.y + target.h / 2);
+  blocked[start] = 0;
+
+  const gx = goal % cols, gy = Math.floor(goal / cols);
+  const hFn = c => Math.abs(c % cols - gx) + Math.abs(Math.floor(c / cols) - gy);
+  const key = (c, d) => c * 5 + d + 1;
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const best = new Map(), came = new Map(), heap = [];
+  const push = n => {
+    heap.push(n);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heap[p][0] <= heap[i][0]) break;
+      [heap[p], heap[i]] = [heap[i], heap[p]];
+      i = p;
+    }
+  };
+  const pop = () => {
+    const top = heap[0], last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === i) break;
+        [heap[m], heap[i]] = [heap[i], heap[m]];
+        i = m;
+      }
+    }
+    return top;
+  };
+
+  best.set(key(start, -1), 0);
+  push([hFn(start), 0, start, -1]);
+  let endKey = null;
+  while (heap.length) {
+    const [, g, c, d] = pop();
+    if (g > (best.has(key(c, d)) ? best.get(key(c, d)) : Infinity)) continue;
+    if (c === goal) { endKey = key(c, d); break; }
+    for (let nd = 0; nd < 4; nd++) {
+      const nx = c % cols + dirs[nd][0], ny = Math.floor(c / cols) + dirs[nd][1];
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+      const nc = ny * cols + nx;
+      if (blocked[nc]) continue;
+      const ng = g + 1 + (d !== -1 && d !== nd ? 4 : 0);
+      const nk = key(nc, nd);
+      if (ng < (best.has(nk) ? best.get(nk) : Infinity)) {
+        best.set(nk, ng);
+        came.set(nk, key(c, d));
+        push([ng + hFn(nc), ng, nc, nd]);
+      }
+    }
+  }
+  if (endKey === null) return null;
+
+  const cells = [];
+  for (let k = endKey; k !== undefined; k = came.get(k)) cells.push(Math.floor(k / 5));
+  cells.reverse();
+
+  // stop the arrow just before the table (and its seats)
+  const m = 12;
+  const inTarget = (x, y) => x >= target.x - m && x <= target.x + target.w + m && y >= target.y - m && y <= target.y + target.h + m;
+  const pts = [];
+  for (const c of cells) {
+    const x = (c % cols) * S + S / 2, y = Math.floor(c / cols) * S + S / 2;
+    if (inTarget(x, y)) break;
+    pts.push([x, y]);
+  }
+  if (pts.length < 2) return null;
+
+  // drop points that sit on a straight line
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+    if ((b[0] - a[0]) * (c[1] - b[1]) !== (b[1] - a[1]) * (c[0] - b[0])) out.push(b);
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+// --- DOWNLOAD PASS ---
+function loadSvgImage(svgString) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+  });
+}
+
+function drawPass(source, imgWidth, imgHeight) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
-  const imgWidth = imgSource.naturalWidth || 800;
-  const imgHeight = imgSource.naturalHeight || 600;
   canvas.width = imgWidth;
   canvas.height = imgHeight + 160;
 
@@ -311,17 +574,17 @@ function downloadSeatingPassImage() {
   ctx.fillStyle = '#000000';
   ctx.textAlign = 'center';
   ctx.font = 'bold ' + Math.max(24, Math.floor(canvas.width * 0.035)) + 'px sans-serif';
-  ctx.fillText(currentDisplayName, canvas.width / 2, 60);
+  ctx.fillText(getDisplayName(), canvas.width / 2, 60);
 
   ctx.fillStyle = '#6c757d';
   ctx.font = '500 ' + Math.max(18, Math.floor(canvas.width * 0.026)) + 'px sans-serif';
-  ctx.fillText(currentDisplayTableMessage, canvas.width / 2, 110);
-  ctx.drawImage(imgSource, 0, 160, imgWidth, imgHeight);
+  ctx.fillText(getTableMessage(), canvas.width / 2, 110);
+  ctx.drawImage(source, 0, 160, imgWidth, imgHeight);
 
   try {
     const dataUrl = canvas.toDataURL('image/png');
     const downloadLink = document.createElement('a');
-    const safeName = currentDisplayName.replace(/[^a-z0-9]/gi, '_');
+    const safeName = getDisplayName().replace(/[^a-z0-9]/gi, '_');
     downloadLink.download = 'Seating_Pass_' + safeName + '.png';
     downloadLink.href = dataUrl;
     document.body.appendChild(downloadLink);
@@ -330,4 +593,28 @@ function downloadSeatingPassImage() {
   } catch (error) {
     alert("Cross-Origin restriction profile blocking direct download compilation. Please press and hold the image on screen to save it manually.");
   }
+}
+
+async function downloadSeatingPassImage() {
+  const langPack = textLibrary[currentLang];
+
+  if (hasLayout()) {
+    try {
+      const scale = 2;
+      const svgString = buildFloorPlanSVG(state.table, SHOW_ROUTE_IN_PASS && state.table !== null, scale);
+      const img = await loadSvgImage(svgString);
+      drawPass(img, layout.w * scale, layout.h * scale);
+    } catch (err) {
+      alert("Could not create the pass. Please take a screenshot instead.");
+    }
+    return;
+  }
+
+  // Fallback: old static floor plan image (used until a layout is saved in the admin portal)
+  const imgSource = document.getElementById('floor-plan-img');
+  if (!imgSource.src || imgSource.src.includes("YOUR_IMAGE_URL_HERE") || imgSource.src.endsWith('/0')) {
+    alert(langPack.alertSetUrl);
+    return;
+  }
+  drawPass(imgSource, imgSource.naturalWidth || 800, imgSource.naturalHeight || 600);
 }
