@@ -602,18 +602,44 @@ function drawPass(source, imgWidth, imgHeight) {
   ctx.fillText(getTableMessage(), canvas.width / 2, 110);
   ctx.drawImage(source, 0, 160, imgWidth, imgHeight);
 
-  try {
-    const dataUrl = canvas.toDataURL('image/png');
-    const downloadLink = document.createElement('a');
-    const safeName = getDisplayName().replace(/[^a-z0-9]/gi, '_');
-    downloadLink.download = 'Seating_Pass_' + safeName + '.png';
-    downloadLink.href = dataUrl;
-    document.body.appendChild(downloadLink);
-    downloadLink.click();
-    document.body.removeChild(downloadLink);
-  } catch (error) {
-    alert("Cross-Origin restriction profile blocking direct download compilation. Please press and hold the image on screen to save it manually.");
-  }
+  const fileName = 'Seating_Pass_' + getDisplayName().replace(/[^a-z0-9]/gi, '_') + '.png';
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+                   (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform));
+
+  canvas.toBlob(async function(blob) {
+    if (!blob) { alert("Could not create the pass. Please take a screenshot instead."); return; }
+    const file = new File([blob], fileName, { type: 'image/png' });
+
+    // Phones: open the share sheet -> "Save Image" / Photos / Gallery
+    if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: getDisplayName() });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;   // guest closed the sheet
+      }
+    }
+
+    // Phone without share support (e.g. in-app browsers): show image to press and hold
+    if (isMobile) { showPassOverlay(URL.createObjectURL(blob)); return; }
+
+    // Desktop: normal download
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fileName;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }, 'image/png');
+}
+
+function showPassOverlay(url) {
+  const o = document.createElement('div');
+  o.style.cssText = 'position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;box-sizing:border-box';
+  o.innerHTML = '<img src="' + url + '" style="max-width:100%;max-height:75vh;border-radius:8px;background:#fff">' +
+    '<p style="color:#fff;font-size:14px;text-align:center;margin:14px 0">Press and hold the image, then choose "Save to Photos" / "Download image"</p>' +
+    '<button style="padding:10px 28px;border:none;border-radius:8px;font-size:15px">Close</button>';
+  o.querySelector('button').onclick = () => document.body.removeChild(o);
+  document.body.appendChild(o);
 }
 
 async function downloadSeatingPassImage() {
