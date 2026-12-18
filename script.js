@@ -395,7 +395,7 @@ function buildFloorPlanSVG(highlightId, withRoute, exportScale) {
   s += `<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#e03131"/></marker></defs>`;
   s += `<style>@keyframes dash{to{stroke-dashoffset:-36}}.route{animation:dash 1.2s linear infinite}@keyframes pulse{50%{opacity:.25}}.pulse{animation:pulse 1.4s ease-in-out infinite}</style>`;
   s += `<rect width="${L.w}" height="${L.h}" rx="12" fill="#fafafa" stroke="#dee2e6"/>`;
-
+  (L.decor || []).forEach(d => { s += carpetSVG(d); });
   if (L.stage) s += labelBox(L.stage, '#e9ecef', '#495057', '#ced4da');
   if (L.entrance) s += labelBox(L.entrance, '#212529', '#ffffff', '#212529');
 
@@ -431,7 +431,23 @@ function walkerSVG(pts) {
   </g>`;
 }
 
-
+function carpetSVG(d) {
+  const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+  const col = /^#[0-9a-f]{6}$/i.test(d.color || '') ? d.color : '#c92a2a';
+  const n = parseInt(col.slice(1), 16);
+  const light = (((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000) > 150;
+  const attrs = ` fill="${col}" fill-opacity=".85" stroke="rgba(0,0,0,.25)" stroke-width="1.5"`;
+  let shp;
+  if (d.shape === 'oval') {
+    shp = `<ellipse cx="${cx}" cy="${cy}" rx="${d.w / 2}" ry="${d.h / 2}"${attrs}/>`;
+  } else {
+    const rad = d.shape === 'rounded' ? Math.min(d.radius == null ? 24 : d.radius, Math.min(d.w, d.h) / 2) : 0;
+    shp = `<rect x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${rad}"${attrs}/>`;
+  }
+  const fs = Math.max(12, Math.min(22, Math.min(d.w, d.h) * 0.3));
+  const txt = d.label ? `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="600" fill="${light ? '#212529' : '#ffffff'}">${esc(d.label)}</text>` : '';
+  return `<g transform="rotate(${d.r || 0} ${cx} ${cy})">${shp}</g>${txt}`;
+}
 
 function labelBox(o, fill, textColor, stroke) {
   return `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="2"/>` +
