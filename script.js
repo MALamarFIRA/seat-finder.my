@@ -2,8 +2,11 @@
 const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyVwQL48uk27ApqlWu71qcm-12xilkSkiULCKOAAo0ZKWfAbSok9UGa9PhDByGm0I93/exec";
 
 // Route from entrance: always shown under the result box; set true to also show it in the Seat Plan popup / downloaded pass
-const SHOW_ROUTE_IN_PLAN_MODAL = false;
+const SHOW_ROUTE_IN_PLAN_MODAL = true;
 const SHOW_ROUTE_IN_PASS = false;
+
+// Shown on the boarding pass
+const EVENT_INFO = { date: "01 MAY 2027", time: "10:00 AM", venue: "Grand Ballroom" };
 
 let dataLoaded = false;
 let allData = { headers: [], rows: [] };
@@ -12,8 +15,9 @@ let uniqueNames = [];
 let currentLang = 'EN';
 
 // What the guest found (language independent; text is rebuilt from this)
-let state = { guestName: null, table: null, guests: [] };
+let state = { guestName: null, table: null, pax: 1, guests: [] };
 let guestListOpen = false;
+let planZoom = 1;
 
 const textLibrary = {
 EN: {
@@ -39,7 +43,16 @@ viewMore: "View more",
 viewLess: "View less",
 guestsTitle: "Seated at this table",
 paxUnit: "pax",
-mapLegend: "Follow the red person from the entrance to your table"
+mapLegend: "Follow the red person from the entrance to your table",
+boardingPass: "BOARDING PASS",
+passenger: "Passenger",
+date: "Date",
+time: "Time",
+venue: "Venue",
+tableLbl: "Table",
+paxLbl: "Pax",
+viewLarger: "View larger",
+loading: "Still loading, please try again in a moment."
 },
 BM: {
 mainHeading: "Cari Tempat Duduk Anda",
@@ -64,7 +77,16 @@ viewMore: "Lihat lagi",
 viewLess: "Tutup",
 guestsTitle: "Tetamu di meja ini",
 paxUnit: "orang",
-mapLegend: "Ikut orang merah dari pintu masuk ke meja anda"
+mapLegend: "Ikut orang merah dari pintu masuk ke meja anda",
+boardingPass: "PAS MENAIKI",
+passenger: "Penumpang",
+date: "Tarikh",
+time: "Masa",
+venue: "Lokasi",
+tableLbl: "Meja",
+paxLbl: "Pax",
+viewLarger: "Lihat besar",
+loading: "Sedang dimuatkan, sila cuba sebentar lagi."
 },
 SWK: {
 mainHeading: "Carik Meja Kitak",
@@ -89,17 +111,29 @@ viewMore: "Nangga lagi",
 viewLess: "Tutup",
 guestsTitle: "Orang dudok rah meja tok",
 paxUnit: "orang",
-mapLegend: "Ikut orang merah dari pintu masok ke meja kitak"
+mapLegend: "Ikut orang merah dari pintu masok ke meja kitak",
+boardingPass: "PAS NAIK",
+passenger: "Penumpang",
+date: "Tarikh",
+time: "Masa",
+venue: "Tempat",
+tableLbl: "Meja",
+paxLbl: "Pax",
+viewLarger: "Nangga besar",
+loading: "Agik loading, cuba lagi kejap."
 }
 };
 
 const searchInput = document.getElementById('search-input');
 const suggestionsBox = document.getElementById('suggestions-box');
-const seatingDisplay = document.getElementById('seating-display');
-const userAssignmentText = document.getElementById('user-assignment');
+const ticket = document.getElementById('ticket');
+const tName = document.getElementById('t-name');
+const tPax = document.getElementById('t-pax');
+const tPaxUnit = document.getElementById('t-pax-unit');
+const tableIconBox = document.getElementById('table-icon');
+const miniPlanWrap = document.getElementById('mini-plan-wrap');
 const viewMoreBtn = document.getElementById('view-more-btn');
 const guestListBox = document.getElementById('guest-list');
-const mapCard = document.getElementById('map-card');
 const mapContainer = document.getElementById('map-container');
 const mapLegend = document.getElementById('map-legend');
 
@@ -238,6 +272,18 @@ document.getElementById('contact-title').textContent = langPack.contactTitle;
 document.getElementById('close-contact-btn').textContent = langPack.closeBtn;
 viewMoreBtn.textContent = guestListOpen ? langPack.viewLess : langPack.viewMore;
 mapLegend.textContent = langPack.mapLegend;
+document.getElementById('t-boarding').textContent = langPack.boardingPass;
+document.getElementById('lbl-passenger').textContent = langPack.passenger;
+document.getElementById('lbl-date').textContent = langPack.date;
+document.getElementById('lbl-time').textContent = langPack.time;
+document.getElementById('lbl-venue').textContent = langPack.venue;
+document.getElementById('lbl-table').textContent = langPack.tableLbl;
+document.getElementById('lbl-pax').textContent = langPack.paxLbl;
+document.getElementById('expand-label').textContent = langPack.viewLarger;
+tPaxUnit.textContent = langPack.paxUnit;
+document.getElementById('t-date').textContent = EVENT_INFO.date;
+document.getElementById('t-time').textContent = EVENT_INFO.time;
+document.getElementById('t-venue').textContent = EVENT_INFO.venue;
 
 const helpStepsList = document.getElementById('help-steps');
 helpStepsList.innerHTML = '';
@@ -264,6 +310,8 @@ div.textContent = name;
 div.onclick = function() {
 searchInput.value = name;
 suggestionsBox.style.display = 'none';
+searchInput.blur();
+displayUserData();          // show the boarding pass straight away
 };
 suggestionsBox.appendChild(div);
 });
@@ -273,12 +321,18 @@ suggestionsBox.style.display = 'none';
 }
 });
 
+searchInput.addEventListener('keydown', function(e) {
+if (e.key === 'Enter') { e.preventDefault(); suggestionsBox.style.display = 'none'; searchInput.blur(); displayUserData(); }
+});
+
 document.addEventListener('click', function(e) {
 if (!searchInput.contains(e.target)) suggestionsBox.style.display = 'none';
 });
 
 // --- MODALS ---
 function openPlanModal() {
+planZoom = 1;
+planSvgContainer.style.width = '100%';
 popupNameElement.textContent = getDisplayName();
 popupTableElement.textContent = getTableMessage();
 if (hasLayout()) {
@@ -295,6 +349,12 @@ floorPlanImg.style.display = '';
 }
 planModal.style.display = 'flex';
 }
+// Zoom the big seat plan (useful on phones); the box scrolls when zoomed in
+function zoomPlan(step) {
+planZoom = Math.min(3, Math.max(1, planZoom + step * 0.5));
+planSvgContainer.style.width = (planZoom * 100) + '%';
+}
+
 function openHelpModal() { helpModal.style.display = 'flex'; }
 function openContactModal() { contactModal.style.display = 'flex'; }
 
@@ -314,14 +374,12 @@ if (event.target === targetModal) targetModal.style.display = 'none';
 
 // --- FIND TABLE ---
 function displayUserData() {
-if (!dataLoaded) { alert("Still loading, please try again in a moment."); return; }
+if (!dataLoaded) { alert(textLibrary[currentLang].loading); return; }
 const selectedName = searchInput.value.trim().toLowerCase();
 const langPack = textLibrary[currentLang];
-seatingDisplay.style.display = 'none';
-mapCard.style.display = 'none';
-userAssignmentText.textContent = '';
+ticket.classList.remove('show');
 guestListOpen = false;
-state = { guestName: null, table: null, guests: [] };
+state = { guestName: null, table: null, pax: 1, guests: [] };
 
 if (!selectedName || !allData.rows) return;
 const tableColumnIndex = allData.headers.findIndex(header => header.toString().trim().toLowerCase() === 'table');
@@ -335,9 +393,13 @@ const tableName = String(matchedRow[tableColumnIndex]).trim();
 state.guestName = matchedRow[0];
 state.table = tableName || 'TBD';
 state.guests = tableName ? getGuestsAtTable(tableName, tableColumnIndex) : [];
+const paxIdx = allData.headers.findIndex(h => /pax/i.test(String(h)));
+state.pax = paxIdx > -1 ? (parseInt(matchedRow[paxIdx], 10) || 1) : 1;
 renderResultText();
-seatingDisplay.style.display = 'block';
 renderMap();
+void ticket.offsetWidth;            // restart the entrance animation
+ticket.classList.add('show');
+if (window.innerWidth < 900) setTimeout(() => ticket.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
 } else {
 alert(langPack.alertNoRecord);
 }
@@ -355,9 +417,13 @@ pax: paxIdx > -1 ? (parseInt(r[paxIdx], 10) || 1) : 1
 }
 
 function renderResultText() {
-userAssignmentText.textContent = getTableMessage();
+tName.textContent = state.guestName || '';
+tableIconBox.innerHTML = tableIconSVG(state.table);
+tPax.textContent = state.pax;
+tPaxUnit.textContent = textLibrary[currentLang].paxUnit;
+document.getElementById('t-code').textContent = ('MF' + String(state.table || '') + ' ' + String(state.guestName || '')).toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 28);
 const hasGuests = state.guests.length > 0;
-viewMoreBtn.style.display = hasGuests ? 'inline-block' : 'none';
+viewMoreBtn.style.display = hasGuests ? 'block' : 'none';
 guestListBox.classList.toggle('open', hasGuests && guestListOpen);
 viewMoreBtn.textContent = guestListOpen ? textLibrary[currentLang].viewLess : textLibrary[currentLang].viewMore;
 renderGuestList();
@@ -384,12 +450,37 @@ renderResultText();
 // Floor plan under the result box (highlight + route from entrance)
 function renderMap() {
 if (!hasLayout() || state.table === null || !findTable(state.table)) {
-mapCard.style.display = 'none';
+miniPlanWrap.style.display = 'none';
 return;
 }
 mapContainer.innerHTML = buildFloorPlanSVG(state.table, true);
 mapLegend.textContent = textLibrary[currentLang].mapLegend;
-mapCard.style.display = 'block';
+miniPlanWrap.style.display = 'block';
+}
+
+// Table icon for the boarding pass: same shape as in the admin layout, label inside
+function tableIconSVG(id) {
+const t = id ? findTable(id) : null;
+const label = String(t ? (t.label || t.id) : (id || '-'));
+const rect = t && t.shape === 'rect';
+const seats = Math.max(4, Math.min(12, (t && t.seats) || 10));
+const fs = label.length <= 2 ? 30 : label.length <= 4 ? 22 : label.length <= 7 ? 15 : 11;
+let s = `<svg class="table-icon" viewBox="0 0 100 100" role="img" aria-label="Table ${esc(label)}">` +
+`<defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9bb4f"/><stop offset="1" stop-color="#a5850c"/></linearGradient></defs>`;
+if (rect) {
+const top = Math.ceil(seats / 2), bot = seats - top;
+for (let i = 0; i < top; i++) s += `<circle cx="${(16 + 68 * (i + 0.5) / top).toFixed(1)}" cy="24" r="5.5" fill="#e8d79a"/>`;
+for (let i = 0; i < bot; i++) s += `<circle cx="${(16 + 68 * (i + 0.5) / bot).toFixed(1)}" cy="76" r="5.5" fill="#e8d79a"/>`;
+s += `<rect x="12" y="32" width="76" height="36" rx="9" fill="url(#tg)" stroke="#7a6208" stroke-width="2"/>`;
+} else {
+for (let i = 0; i < seats; i++) {
+const a = (2 * Math.PI * i) / seats - Math.PI / 2;
+s += `<circle cx="${(50 + 41 * Math.cos(a)).toFixed(1)}" cy="${(50 + 41 * Math.sin(a)).toFixed(1)}" r="6" fill="#e8d79a"/>`;
+}
+s += `<circle cx="50" cy="50" r="31" fill="url(#tg)" stroke="#7a6208" stroke-width="2"/>`;
+}
+s += `<text x="50" y="51" text-anchor="middle" dominant-baseline="middle" font-family="-apple-system, Segoe UI, Roboto, Arial, sans-serif" font-size="${fs}" font-weight="800" fill="#fff">${esc(label)}</text></svg>`;
+return s;
 }
 
 // --- FLOOR PLAN (SVG) ---
@@ -726,7 +817,7 @@ document.body.appendChild(o);
 }
 
 async function downloadSeatingPassImage() {
-if (!dataLoaded) { alert("Still loading, please try again in a moment."); return; }
+if (!dataLoaded) { alert(textLibrary[currentLang].loading); return; }
 const langPack = textLibrary[currentLang];
 
 if (hasLayout()) {
