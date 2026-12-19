@@ -38,7 +38,9 @@ const textLibrary = {
     viewLess: "View less",
     guestsTitle: "Seated at this table",
     paxUnit: "pax",
-    mapLegend: "Follow the red person from the entrance to your table"
+    mapLegend: "Follow the walking guide from the entrance to your table",
+    kicker: "Seat check-in", ticketBoarding: "BOARDING PASS", ticketFrom: "From", ticketTo: "To", ticketEntrance: "Entrance",
+    ticketTable: "Table", ticketGuest: "Guest", ticketPax: "Pax", ticketStatus: "Status", ticketConfirmed: "CONFIRMED", ticketRoute: "Your route"
   },
   BM: {
     mainHeading: "Cari Tempat Duduk Anda",
@@ -63,7 +65,9 @@ const textLibrary = {
     viewLess: "Tutup",
     guestsTitle: "Tetamu di meja ini",
     paxUnit: "orang",
-    mapLegend: "Ikut orang merah dari pintu masuk ke meja anda"
+    mapLegend: "Ikut pemandu yang berjalan dari pintu masuk ke meja anda",
+    kicker: "Daftar masuk tempat duduk", ticketBoarding: "BOARDING PASS", ticketFrom: "Dari", ticketTo: "Ke", ticketEntrance: "Pintu masuk",
+    ticketTable: "Meja", ticketGuest: "Tetamu", ticketPax: "Orang", ticketStatus: "Status", ticketConfirmed: "DISAHKAN", ticketRoute: "Laluan anda"
   },
   SWK: {
     mainHeading: "Carik Meja Kitak",
@@ -88,7 +92,9 @@ const textLibrary = {
     viewLess: "Tutup",
     guestsTitle: "Orang dudok rah meja tok",
     paxUnit: "orang",
-    mapLegend: "Ikut orang merah dari pintu masok ke meja kitak"
+    mapLegend: "Ikut orang bejalan tok dari pintu masok ke meja kitak",
+    kicker: "Daftar masok tempat dudok", ticketBoarding: "BOARDING PASS", ticketFrom: "Dari", ticketTo: "Ke", ticketEntrance: "Pintu masok",
+    ticketTable: "Meja", ticketGuest: "Pengunjung", ticketPax: "Orang", ticketStatus: "Status", ticketConfirmed: "DAH CONFIRM", ticketRoute: "Jalan kitak"
   }
 };
 
@@ -233,6 +239,18 @@ function applyLanguageUI() {
   document.getElementById('close-contact-btn').textContent = langPack.closeBtn;
   viewMoreBtn.textContent = guestListOpen ? langPack.viewLess : langPack.viewMore;
   mapLegend.textContent = langPack.mapLegend;
+  const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setText('kicker', langPack.kicker);
+  setText('t-boarding', langPack.ticketBoarding);
+  setText('t-from', langPack.ticketFrom);
+  setText('t-to', langPack.ticketTo);
+  setText('t-entrance', langPack.ticketEntrance);
+  setText('t-tablelbl', langPack.ticketTable);
+  setText('t-guest', langPack.ticketGuest);
+  setText('t-pax', langPack.ticketPax);
+  setText('t-status', langPack.ticketStatus);
+  setText('ticket-status', langPack.ticketConfirmed);
+  setText('t-route', langPack.ticketRoute);
 
   const helpStepsList = document.getElementById('help-steps');
   helpStepsList.innerHTML = '';
@@ -350,7 +368,44 @@ function renderResultText() {
   viewMoreBtn.style.display = hasGuests ? 'inline-block' : 'none';
   guestListBox.classList.toggle('open', hasGuests && guestListOpen);
   viewMoreBtn.textContent = guestListOpen ? textLibrary[currentLang].viewLess : textLibrary[currentLang].viewMore;
+  renderTicket();
   renderGuestList();
+}
+
+function getPaxFor(name) {
+  const paxIdx = allData.headers.findIndex(h => /pax/i.test(String(h)));
+  if (paxIdx === -1) return 1;
+  const row = allData.rows.find(r => norm(r[0]) === norm(name));
+  return row ? (parseInt(row[paxIdx], 10) || 1) : 1;
+}
+
+// Fill in the boarding pass
+function renderTicket() {
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  const tableText = state.table === null ? '—' : String(state.table);
+  set('ticket-name', state.guestName || '—');
+  set('ticket-table', tableText);
+  set('ticket-pax', state.guestName ? getPaxFor(state.guestName) : '—');
+  const tEl = document.getElementById('ticket-table');
+  if (tEl) tEl.classList.toggle('long', tableText.length > 3);
+  drawBarcode((state.guestName || '') + '|' + tableText);
+}
+
+// Decorative barcode, different for every guest
+function drawBarcode(seed) {
+  const el = document.getElementById('ticket-barcode');
+  if (!el) return;
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  if (!h) h = 1;
+  const rnd = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
+  let x = 0, bars = '';
+  while (x < 230) {
+    const w = 1 + Math.floor(rnd() * 3), gap = 1 + Math.floor(rnd() * 3);
+    bars += `<rect x="${x}" y="0" width="${w}" height="40"/>`;
+    x += w + gap;
+  }
+  el.innerHTML = `<svg viewBox="0 0 ${x} 40" preserveAspectRatio="none" fill="#0b0b0c">${bars}</svg>`;
 }
 
 function renderGuestList() {
@@ -392,21 +447,20 @@ function buildFloorPlanSVG(highlightId, withRoute, exportScale) {
   const hl = highlightId !== null && highlightId !== undefined ? findTable(highlightId) : null;
   const sz = exportScale ? ` width="${L.w * exportScale}" height="${L.h * exportScale}"` : '';
   let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L.w} ${L.h}"${sz} font-family="Arial, Helvetica, sans-serif">`;
-  s += `<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#e03131"/></marker></defs>`;
-  s += `<style>@keyframes dash{to{stroke-dashoffset:-36}}.route{animation:dash 1.2s linear infinite}@keyframes pulse{50%{opacity:.25}}.pulse{animation:pulse 1.4s ease-in-out infinite}</style>`;
-  s += `<rect width="${L.w}" height="${L.h}" rx="12" fill="#fafafa" stroke="#dee2e6"/>`;
+  s += `<style>@keyframes pulse{50%{opacity:.25}}.pulse{animation:pulse 1.4s ease-in-out infinite}</style>`;
+  s += `<rect width="${L.w}" height="${L.h}" rx="12" fill="#ffffff" stroke="#e2e2e6" stroke-width="2"/>`;
+
   (L.decor || []).forEach(d => { s += carpetSVG(d); });
-  if (L.stage) s += labelBox(L.stage, '#e9ecef', '#495057', '#ced4da');
-  if (L.entrance) s += labelBox(L.entrance, '#212529', '#ffffff', '#212529');
+  if (L.stage) s += labelBox(L.stage, '#ececef', '#2a2a2d', '#d2d2d7');
+  if (L.entrance) s += labelBox(L.entrance, '#0b0b0c', '#ffffff', '#0b0b0c');
 
   L.tables.forEach(t => { if (t !== hl) s += tableSVG(t, false); });
+  if (hl) s += tableSVG(hl, true);
 
   if (hl && withRoute) {
     const pts = findRoute(L, hl);
     if (pts) s += walkerSVG(pts);
   }
-  if (hl) s += tableSVG(hl, true);
-
   return s + '</svg>';
 }
 
@@ -421,9 +475,10 @@ function walkerSVG(pts) {
   const d = 'M' + pts.map(p => p.join(',')).join(' L');
   return `<g>
     <g>
-      <ellipse cx="0" cy="12" rx="9" ry="3" fill="#000" opacity=".18"/>
-      <rect x="-7" y="-6" width="14" height="18" rx="7" fill="#e03131" stroke="#fff" stroke-width="2"/>
-      <circle cx="0" cy="-13" r="7" fill="#e03131" stroke="#fff" stroke-width="2"/>
+      <circle cx="0" cy="0" r="22" fill="#0b0b0c" opacity=".12"/>
+      <ellipse cx="0" cy="12" rx="9" ry="3" fill="#000" opacity=".25"/>
+      <rect x="-7" y="-6" width="14" height="18" rx="7" fill="#0b0b0c" stroke="#fff" stroke-width="2"/>
+      <circle cx="0" cy="-13" r="7" fill="#0b0b0c" stroke="#fff" stroke-width="2"/>
       <animateTransform attributeName="transform" type="translate" values="0,0;0,-2;0,0" dur="0.5s" repeatCount="indefinite"/>
     </g>
     <animateMotion dur="${total.toFixed(1)}s" repeatCount="indefinite" path="${d}" calcMode="linear" keyPoints="0;1;1" keyTimes="0;${f};1"/>
@@ -431,9 +486,10 @@ function walkerSVG(pts) {
   </g>`;
 }
 
+// Carpets / floor areas drawn in the admin portal (rectangle, rounded, oval or freeform outline)
 function carpetSVG(d) {
   let cx = d.x + d.w / 2, cy = d.y + d.h / 2;
-  const col = /^#[0-9a-f]{6}$/i.test(d.color || '') ? d.color : '#c92a2a';
+  const col = /^#[0-9a-f]{6}$/i.test(d.color || '') ? d.color : '#8e8e93';
   const n = parseInt(col.slice(1), 16);
   const light = (((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000) > 150;
   const attrs = ` fill="${col}" fill-opacity=".85" stroke="rgba(0,0,0,.25)" stroke-width="1.5"`;
@@ -464,16 +520,16 @@ function labelBox(o, fill, textColor, stroke) {
 
 function tableSVG(t, hl) {
   const cx = t.x + t.w / 2, cy = t.y + t.h / 2;
-  const fill = hl ? '#b59410' : '#ffffff';
-  const stroke = hl ? '#7a6208' : '#adb5bd';
-  const txt = hl ? '#ffffff' : '#495057';
-  const seatFill = hl ? '#d9c35b' : '#ced4da';
+  const fill = hl ? '#0b0b0c' : '#ffffff';
+  const stroke = hl ? '#0b0b0c' : '#b9b9c0';
+  const txt = hl ? '#ffffff' : '#2a2a2d';
+  const seatFill = hl ? '#0b0b0c' : '#dcdce0';
   let out = t.r ? `<g transform="rotate(${t.r} ${cx} ${cy})">` : '';
 
   if (hl) {
     out += t.shape === 'rect'
-      ? `<rect class="pulse" x="${t.x - 14}" y="${t.y - 22}" width="${t.w + 28}" height="${t.h + 44}" rx="18" fill="#b59410" opacity=".35"/>`
-      : `<ellipse class="pulse" cx="${cx}" cy="${cy}" rx="${t.w / 2 + 20}" ry="${t.h / 2 + 20}" fill="#b59410" opacity=".35"/>`;
+      ? `<rect class="pulse" x="${t.x - 14}" y="${t.y - 22}" width="${t.w + 28}" height="${t.h + 44}" rx="18" fill="#0b0b0c" opacity=".16"/>`
+      : `<ellipse class="pulse" cx="${cx}" cy="${cy}" rx="${t.w / 2 + 20}" ry="${t.h / 2 + 20}" fill="#0b0b0c" opacity=".16"/>`;
   }
 
   const n = t.seats || 0;
@@ -491,15 +547,14 @@ function tableSVG(t, hl) {
   out += t.shape === 'rect'
     ? `<rect x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${hl ? 4 : 2}"/>`
     : `<ellipse cx="${cx}" cy="${cy}" rx="${t.w / 2}" ry="${t.h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${hl ? 4 : 2}"/>`;
+  if (t.r) out += '</g>';
 
   const fs = Math.max(12, Math.min(t.w, t.h) * 0.38);
-  if (t.r) out += '</g>';
   out += `<text x="${cx}" y="${cy + 1}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="700" fill="${txt}">${esc(t.label || t.id)}</text>`;
   return out;
 }
 
-// Shortest route from the entrance to the table that walks around other tables and the stage
-// (A* on a 10px grid, small penalty for turns so the path stays tidy)
+// Bounding box of a (possibly rotated) table
 function bbox(t) {
   const r = (t.r || 0) * Math.PI / 180;
   if (!r) return t;
@@ -516,6 +571,7 @@ function inCarpet(d, x, y, pad) {
     for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
       const a = P[i], b = P[j];
       if ((a[1] > py) !== (b[1] > py) && px < (b[0] - a[0]) * (py - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+      // close to an edge also counts
       const dx = b[0] - a[0], dy = b[1] - a[1], len2 = dx * dx + dy * dy;
       let t = len2 ? ((px - a[0]) * dx + (py - a[1]) * dy) / len2 : 0;
       t = Math.max(0, Math.min(1, t));
@@ -611,7 +667,7 @@ function routeAStar(L, target, crossCarpet) {
       if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
       const nc = ny * cols + nx;
       if (blocked[nc]) continue;
-      const ng = g + 1 + (d !== -1 && d !== nd ? 4 : 0) + (carpet[nc] ? 25 : 0);
+      const ng = g + 1 + (d !== -1 && d !== nd ? 4 : 0) + (carpet[nc] ? 25 : 0);   // only matters when crossing is allowed
       const nk = key(nc, nd);
       if (ng < (best.has(nk) ? best.get(nk) : Infinity)) {
         best.set(nk, ng);
@@ -626,6 +682,7 @@ function routeAStar(L, target, crossCarpet) {
   for (let k = endKey; k !== undefined; k = came.get(k)) cells.push(Math.floor(k / 5));
   cells.reverse();
 
+  // stop the arrow just before the table (and its seats)
   const m = 12;
   const inTarget = (x, y) => x >= tb.x - m && x <= tb.x + tb.w + m && y >= tb.y - m && y <= tb.y + tb.h + m;
   const pts = [];
@@ -636,6 +693,7 @@ function routeAStar(L, target, crossCarpet) {
   }
   if (pts.length < 2) return null;
 
+  // drop points that sit on a straight line
   const out = [pts[0]];
   for (let i = 1; i < pts.length - 1; i++) {
     const a = pts[i - 1], b = pts[i], c = pts[i + 1];
@@ -655,23 +713,115 @@ function loadSvgImage(svgString) {
   });
 }
 
+function rrect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// Shrink the font until the text fits the width
+function fitFont(ctx, text, maxW, startSize, weight, family) {
+  let size = startSize;
+  ctx.font = `${weight} ${size}px ${family}`;
+  while (size > 14 && ctx.measureText(text).width > maxW) {
+    size -= 2;
+    ctx.font = `${weight} ${size}px ${family}`;
+  }
+  return size;
+}
+
+// Maroon + gold boarding-pass style image: name, table and the (highlighted) floor plan
 function drawPass(source, imgWidth, imgHeight) {
+  const lp = textLibrary[currentLang];
+  const u = imgWidth / 1000;
+  const pad = 36 * u, inner = 24 * u, headH = 110 * u, topBlock = 250 * u, footH = 80 * u;
+  const panelW = imgWidth + inner * 2;
+  const panelTop = pad + headH;
+  const mapY = panelTop + topBlock;
+  const panelH = topBlock + imgHeight + inner;
+  const W = Math.round(panelW + pad * 2);
+  const H = Math.round(panelTop + panelH + footH);
+  const SERIF = '"Inter", -apple-system, "Helvetica Neue", Arial, sans-serif';
+  const SANS = SERIF;
+
   const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
-  canvas.width = imgWidth;
-  canvas.height = imgHeight + 160;
 
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#3a3a3e'); bg.addColorStop(1, '#050506');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W * 0.85, H * 0.1, 0, W * 0.85, H * 0.1, W * 0.7);
+  glow.addColorStop(0, 'rgba(255,255,255,.22)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,.28)';
+  ctx.lineWidth = 2 * u;
+  rrect(ctx, 14 * u, 14 * u, W - 28 * u, H - 28 * u, 26 * u);
+  ctx.stroke();
+
+  // header
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#000000';
-  ctx.textAlign = 'center';
-  ctx.font = 'bold ' + Math.max(24, Math.floor(canvas.width * 0.035)) + 'px sans-serif';
-  ctx.fillText(getDisplayName(), canvas.width / 2, 60);
+  ctx.font = `800 ${36 * u}px ${SERIF}`;
+  ctx.fillText('MALamarFIRA AIR', pad, pad + 62 * u);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(255,255,255,.75)';
+  ctx.font = `700 ${22 * u}px ${SANS}`;
+  ctx.fillText('BOARDING PASS', W - pad, pad + 60 * u);
 
-  ctx.fillStyle = '#6c757d';
-  ctx.font = '500 ' + Math.max(18, Math.floor(canvas.width * 0.026)) + 'px sans-serif';
-  ctx.fillText(getTableMessage(), canvas.width / 2, 110);
-  ctx.drawImage(source, 0, 160, imgWidth, imgHeight);
+  // ticket panel
+  const panelBg = ctx.createLinearGradient(0, panelTop, 0, panelTop + panelH);
+  panelBg.addColorStop(0, '#ffffff'); panelBg.addColorStop(1, '#ececef');
+  ctx.fillStyle = panelBg;
+  rrect(ctx, pad, panelTop, panelW, panelH, 28 * u);
+  ctx.fill();
+
+  const px = pad + inner, textW = panelW - inner * 2;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#7b7b82';
+  ctx.font = `700 ${20 * u}px ${SANS}`;
+  ctx.fillText(String(lp.ticketGuest).toUpperCase(), px, panelTop + 62 * u);
+
+  ctx.fillStyle = '#0b0b0c';
+  fitFont(ctx, getDisplayName(), textW, 60 * u, '800', SERIF);
+  ctx.fillText(getDisplayName(), px, panelTop + 134 * u);
+
+  ctx.fillStyle = '#3a3a3d';
+  fitFont(ctx, getTableMessage(), textW, 38 * u, '600', SERIF);
+  ctx.fillText(getTableMessage(), px, panelTop + 196 * u);
+
+  ctx.setLineDash([14 * u, 10 * u]);
+  ctx.strokeStyle = 'rgba(11,11,12,.3)';
+  ctx.lineWidth = 2 * u;
+  ctx.beginPath();
+  ctx.moveTo(px, mapY - 28 * u);
+  ctx.lineTo(px + textW, mapY - 28 * u);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // floor plan
+  ctx.save();
+  rrect(ctx, px, mapY, imgWidth, imgHeight, 16 * u);
+  ctx.clip();
+  ctx.drawImage(source, px, mapY, imgWidth, imgHeight);
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(11,11,12,.15)';
+  ctx.lineWidth = 2 * u;
+  rrect(ctx, px, mapY, imgWidth, imgHeight, 16 * u);
+  ctx.stroke();
+
+  // footer
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  ctx.font = `700 ${28 * u}px ${SERIF}`;
+  ctx.fillText('#MALamarFIRA', W / 2, panelTop + panelH + 52 * u);
 
   const fileName = 'Seating_Pass_' + getDisplayName().replace(/[^a-z0-9]/gi, '_') + '.png';
   const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
@@ -705,10 +855,10 @@ function drawPass(source, imgWidth, imgHeight) {
 
 function showPassOverlay(url) {
   const o = document.createElement('div');
-  o.style.cssText = 'position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;box-sizing:border-box';
-  o.innerHTML = '<img src="' + url + '" style="max-width:100%;max-height:75vh;border-radius:8px;background:#fff">' +
+  o.style.cssText = 'position:fixed;inset:0;z-index:3000;background:rgba(5,5,6,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;box-sizing:border-box';
+  o.innerHTML = '<img src="' + url + '" style="max-width:100%;max-height:75vh;border-radius:12px;border:1px solid rgba(255,255,255,.35)">' +
     '<p style="color:#fff;font-size:14px;text-align:center;margin:14px 0">Press and hold the image, then choose "Save to Photos" / "Download image"</p>' +
-    '<button style="padding:10px 28px;border:none;border-radius:8px;font-size:15px">Close</button>';
+    '<button style="padding:10px 28px;border:none;border-radius:10px;font-size:15px;font-weight:700;background:#fff;color:#0b0b0c">Close</button>';
   o.querySelector('button').onclick = () => document.body.removeChild(o);
   document.body.appendChild(o);
 }
