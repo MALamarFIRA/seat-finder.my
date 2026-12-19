@@ -6,7 +6,7 @@ const SHOW_ROUTE_IN_PLAN_MODAL = true;
 const SHOW_ROUTE_IN_PASS = false;
 
 // Shown on the boarding pass
-const EVENT_INFO = { date: "01 MAY 2027", time: "10:00 AM", venue: "Grand Ballroom Eastwood Valley Golf & Country Club, Miri, Sarawak" };
+const EVENT_INFO = { date: "01 MAY 2027", time: "10:00 AM", venue: "Grand Ballroom" };
 
 let dataLoaded = false;
 let allData = { headers: [], rows: [] };
