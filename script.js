@@ -611,7 +611,6 @@ const nx = c % cols + dirs[nd][0], ny = Math.floor(c / cols) + dirs[nd][1];
 if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
 const nc = ny * cols + nx;
 if (blocked[nc]) continue;
-      const ng = g + 1 + (d !== -1 && d !== nd ? 4 : 0);
       const ng = g + 1 + (d !== -1 && d !== nd ? 4 : 0) + (carpet[nc] ? 25 : 0);
 const nk = key(nc, nd);
 if (ng < (best.has(nk) ? best.get(nk) : Infinity)) {
@@ -629,7 +628,6 @@ cells.reverse();
 
   // stop the arrow just before the table (and its seats)
 const m = 12;
-  const tb = bbox(target);
 const inTarget = (x, y) => x >= tb.x - m && x <= tb.x + tb.w + m && y >= tb.y - m && y <= tb.y + tb.h + m;
 const pts = [];
 for (const c of cells) {
