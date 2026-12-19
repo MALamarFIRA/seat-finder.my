@@ -151,6 +151,9 @@ uniqueNames = [...new Set(data.rows.map(row => row[0].toString().trim()))].sort(
 dataLoaded = true;
 if (planModal.style.display === 'flex') openPlanModal();   // refresh if guest opened it early
 });
+
+applyLanguageUI();
+setupDraggablePill();
 };
 
 // --- LANGUAGE TOGGLE ---
@@ -311,6 +314,7 @@ if (event.target === targetModal) targetModal.style.display = 'none';
 
 // --- FIND TABLE ---
 function displayUserData() {
+if (!dataLoaded) { alert("Still loading, please try again in a moment."); return; }
 const selectedName = searchInput.value.trim().toLowerCase();
 const langPack = textLibrary[currentLang];
 seatingDisplay.style.display = 'none';
