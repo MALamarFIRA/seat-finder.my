@@ -1,493 +1,595 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-  <base target="_top">
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#050506">
-  <title>Seat Finder · #MALamarFIRA</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --ink: #0b0b0c;
-      --ink-2: #3a3a3d;
-      --muted: #7b7b82;
-      --line: rgba(11, 11, 12, .12);
-      --sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
-      /* liquid-glass surfaces */
-      --glass-dark: linear-gradient(135deg, rgba(255, 255, 255, .20), rgba(255, 255, 255, .05));
-      --glass-light: linear-gradient(155deg, rgba(255, 255, 255, .97) 0%, rgba(250, 250, 252, .88) 55%, rgba(255, 255, 255, .80) 100%);
-      --blur: blur(26px) saturate(170%);
-    }
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seat Finder</title>
+<style>
+/* Base Layout & Dynamic Centering */
+body {
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+background-color: #f1f3f5;
+color: #212529;
+margin: 0;
+min-height: 100vh;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+padding: 16px;
+box-sizing: border-box;
+}
 
-    * { box-sizing: border-box; }
+/* Responsive Wrapper */
+.search-wrapper {
+width: 100%;
+max-width: 450px;
+text-align: center;
+margin-bottom: 24px;
+}
 
-    /* ---------- Page + liquid background ---------- */
-    body {
-      font-family: var(--sans);
-      color: #fff;
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 24px 16px;
-      background: #050506;
-      overflow-x: hidden;
-    }
-    body > :not(.bg) { position: relative; z-index: 1; }
-    .bg { position: fixed; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; }
-    .bg i {
-      position: absolute;
-      border-radius: 50%;
-      filter: blur(60px);
-      opacity: .42;
-      animation: drift 22s ease-in-out infinite alternate;
-    }
-    .bg i:nth-child(1) { width: 440px; height: 440px; left: -140px; top: -100px; background: radial-gradient(circle at 35% 35%, #fff, #7a7a80 55%, transparent 72%); }
-    .bg i:nth-child(2) { width: 520px; height: 520px; right: -200px; top: 32%; background: radial-gradient(circle, #a4a4aa, #2c2c30 60%, transparent 74%); animation-duration: 29s; animation-delay: -6s; }
-    .bg i:nth-child(3) { width: 400px; height: 400px; left: 6%; bottom: -170px; background: radial-gradient(circle, #e2e2e6, #55555b 55%, transparent 72%); animation-duration: 25s; animation-delay: -12s; }
-    @keyframes drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(70px, -50px) scale(1.18); } }
+/* Header Container for Title */
+.header-container {
+display: flex;
+align-items: center;
+justify-content: center;
+margin-bottom: 24px;
+width: 100%;
+}
 
-    /* ---------- Header / search ---------- */
-    .search-wrapper { width: 100%; max-width: 460px; text-align: center; margin-bottom: 18px; }
-    .kicker {
-      display: inline-flex; align-items: center; gap: 8px;
-      font-size: 11px; letter-spacing: .3em; text-transform: uppercase;
-      color: rgba(255, 255, 255, .7); margin-bottom: 10px;
-    }
-    .kicker svg { width: 14px; height: 14px; fill: #fff; transform: rotate(45deg); }
-    .header-container { margin-bottom: 22px; }
-    h2 {
-      font-weight: 700; font-size: 38px; letter-spacing: -.035em; line-height: 1.05; margin: 0;
-      background: linear-gradient(180deg, #fff 30%, #a9a9b0 100%);
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-    }
-    .ornament { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; }
-    .ornament::before, .ornament::after { content: ""; height: 1px; width: 70px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55)); }
-    .ornament::after { transform: scaleX(-1); }
-    .ornament i { width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px rgba(255, 255, 255, .8); display: block; }
+h2 {
+font-weight: 600;
+font-size: 24px;
+letter-spacing: -0.5px;
+margin: 0;
+color: #000000;
+}
 
-    .search-container { position: relative; width: 100%; display: flex; gap: 10px; }
-    input[type="text"] {
-      flex: 1; min-width: 0;
-      padding: 15px 18px;
-      border-radius: 16px;
-      border: 1px solid rgba(255, 255, 255, .3);
-      font-size: 16px; font-family: var(--sans);
-      color: #fff; outline: none;
-      background: var(--glass-dark);
-      backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 -1px 0 rgba(255, 255, 255, .06), 0 10px 30px rgba(0, 0, 0, .35);
-      transition: border-color .2s, box-shadow .2s, background .2s;
-      -webkit-appearance: none;
-    }
-    input[type="text"]::placeholder { color: rgba(255, 255, 255, .5); }
-    input[type="text"]:focus {
-      border-color: rgba(255, 255, 255, .8);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 0 0 4px rgba(255, 255, 255, .14), 0 10px 30px rgba(0, 0, 0, .35);
-    }
-    button.search-btn {
-      position: relative; overflow: hidden;
-      padding: 15px 24px;
-      border: none; border-radius: 16px; cursor: pointer;
-      font-family: var(--sans); font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
-      color: var(--ink); white-space: nowrap;
-      background: linear-gradient(180deg, #ffffff 0%, #e7e7ea 100%);
-      box-shadow: inset 0 1px 0 #fff, inset 0 -2px 6px rgba(0, 0, 0, .12), 0 8px 24px rgba(0, 0, 0, .45), 0 0 24px rgba(255, 255, 255, .18);
-      transition: transform .18s cubic-bezier(.3, 1.6, .5, 1), box-shadow .2s;
-      -webkit-tap-highlight-color: transparent;
-    }
-    button.search-btn::after {          /* liquid sheen */
-      content: ""; position: absolute; inset: 0;
-      background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .9) 50%, transparent 65%);
-      transform: translateX(-120%); transition: transform .6s ease;
-    }
-    button.search-btn:hover::after { transform: translateX(120%); }
-    button.search-btn:hover { transform: translateY(-1px) scale(1.02); }
-    button.search-btn:active { transform: scale(.97); }
+.search-container {
+position: relative;
+width: 100%;
+display: flex;
+gap: 8px;
+}
 
-    .suggestions {
-      position: absolute; top: calc(100% + 6px); left: 0; width: 100%;
-      background: rgba(255, 255, 255, .9);
-      backdrop-filter: blur(24px) saturate(170%); -webkit-backdrop-filter: blur(24px) saturate(170%);
-      border: 1px solid rgba(255, 255, 255, .8);
-      border-radius: 16px; max-height: 220px; overflow-y: auto; z-index: 1000;
-      box-shadow: 0 20px 44px rgba(0, 0, 0, .5);
-      display: none; text-align: left;
-    }
-    .suggestions div { padding: 13px 18px; cursor: pointer; font-size: 15px; color: var(--ink); border-bottom: 1px solid var(--line); transition: background-color .15s; }
-    .suggestions div:last-child { border-bottom: none; }
-    .suggestions div:hover { background-color: rgba(0, 0, 0, .06); }
+/* Input Styling */
+input[type="text"] {
+flex: 1;
+padding: 14px 16px;
+border: 1px solid #e0e0e0;
+border-radius: 8px;
+font-size: 16px;
+outline: none;
+transition: border-color 0.2s, box-shadow 0.2s;
+background-color: #ffffff;
+-webkit-appearance: none;
+}
 
-    /* ---------- Link row ---------- */
-    .bottom-controls-wrapper { display: flex; flex-direction: column; align-items: center; margin: 0 0 20px; width: 100%; max-width: 460px; }
-    .links-container {
-      display: flex; align-items: center; justify-content: center; gap: 14px;
-      padding: 9px 20px; border-radius: 999px;
-      background: var(--glass-dark); border: 1px solid rgba(255, 255, 255, .22);
-      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 24px rgba(0, 0, 0, .3);
-    }
-    .link-divider { font-size: 8px; color: rgba(255, 255, 255, .45); user-select: none; }
-    .plan-link {
-      font-family: var(--sans); font-size: 13px; letter-spacing: .02em; font-weight: 500;
-      color: rgba(255, 255, 255, .82); cursor: pointer; text-decoration: none;
-      background: none; border: none; padding: 0; transition: color .2s;
-    }
-    .plan-link:hover { color: #fff; text-shadow: 0 0 12px rgba(255, 255, 255, .7); }
+input[type="text"]:focus {
+border-color: #000000;
+box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.05);
+}
 
-    /* ---------- Boarding pass (liquid glass) ---------- */
-    .ticket {
-      display: none; width: 100%; max-width: 440px; margin-bottom: 22px;
-      position: relative; z-index: 1; color: var(--ink);
-      animation: ticketIn .6s cubic-bezier(.2, .8, .2, 1) both;
-    }
-    .ticket::before {                   /* soft shadow that ignores the notches */
-      content: ""; position: absolute; inset: 0; border-radius: 26px; z-index: -1;
-      box-shadow: 0 34px 60px -14px rgba(0, 0, 0, .75), 0 0 60px rgba(255, 255, 255, .08);
-    }
-    @keyframes ticketIn { from { opacity: 0; transform: translateY(22px) scale(.97); } to { opacity: 1; transform: none; } }
+/* Search Button */
+button.search-btn {
+padding: 14px 22px;
+background-color: #000000;
+color: #ffffff;
+border: none;
+border-radius: 8px;
+cursor: pointer;
+font-size: 16px;
+font-weight: 500;
+transition: background-color 0.2s;
+-webkit-tap-highlight-color: transparent;
+}
 
-    .ticket-main, .ticket-stub {
-      position: relative; overflow: hidden;
-      background: var(--glass-light);
-      backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
-      box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(255, 255, 255, .55);
-    }
-    .ticket-main::after {               /* glass sheen that sweeps across once */
-      content: ""; position: absolute; inset: 0; pointer-events: none;
-      background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .85) 50%, transparent 62%);
-      background-size: 260% 100%; background-position: 130% 0;
-      animation: sheen 1.8s .25s ease-out 1 both;
-    }
-    @keyframes sheen { from { background-position: 130% 0; } to { background-position: -60% 0; } }
+button.search-btn:hover {
+background-color: #222222;
+}
 
-    .ticket-main {
-      border-radius: 26px 26px 0 0; padding: 0 26px 22px;
-      -webkit-mask: radial-gradient(circle 14px at 0 100%, #0000 98%, #000) left / 51% 100% no-repeat,
-                    radial-gradient(circle 14px at 100% 100%, #0000 98%, #000) right / 51% 100% no-repeat;
-              mask: radial-gradient(circle 14px at 0 100%, #0000 98%, #000) left / 51% 100% no-repeat,
-                    radial-gradient(circle 14px at 100% 100%, #0000 98%, #000) right / 51% 100% no-repeat;
-    }
-    .ticket-stub {
-      border-radius: 0 0 26px 26px; padding: 22px 26px 24px; text-align: center;
-      -webkit-mask: radial-gradient(circle 14px at 0 0, #0000 98%, #000) left / 51% 100% no-repeat,
-                    radial-gradient(circle 14px at 100% 0, #0000 98%, #000) right / 51% 100% no-repeat;
-              mask: radial-gradient(circle 14px at 0 0, #0000 98%, #000) left / 51% 100% no-repeat,
-                    radial-gradient(circle 14px at 100% 0, #0000 98%, #000) right / 51% 100% no-repeat;
-    }
-    .ticket-stub::before { content: ""; position: absolute; top: 0; left: 22px; right: 22px; border-top: 2px dashed rgba(11, 11, 12, .28); }
+/* Dropdown Suggestions */
+.suggestions {
+position: absolute;
+top: calc(100% + 4px);
+left: 0;
+width: 100%;
+background: #ffffff;
+border: 1px solid #e0e0e0;
+border-radius: 8px;
+max-height: 200px;
+overflow-y: auto;
+z-index: 1000;
+box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+display: none;
+text-align: left;
+box-sizing: border-box;
+}
 
-    .ticket-bar {
-      height: 7px; margin: 0 -26px 18px;
-      background: repeating-linear-gradient(135deg, var(--ink) 0 10px, transparent 10px 16px, var(--ink) 16px 19px, transparent 19px 26px);
-    }
-    .ticket-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-    .airline { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; color: var(--ink); letter-spacing: .01em; }
-    .airline svg { width: 18px; height: 18px; fill: var(--ink); transform: rotate(45deg); }
-    .airline i { font-style: normal; font-weight: 500; color: var(--muted); }
-    .bp {
-      font-size: 10px; letter-spacing: .24em; font-weight: 700; color: #fff; padding: 6px 12px; border-radius: 999px;
-      background: linear-gradient(180deg, #38383c, #0b0b0c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
-    }
+.suggestions div {
+padding: 14px 16px;
+cursor: pointer;
+font-size: 15px;
+transition: background-color 0.15s;
+border-bottom: 1px solid #f8f9fa;
+}
 
-    .route { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
-    .city { min-width: 84px; }
-    .city.right { text-align: right; }
-    .city small, .f small { display: block; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
-    .city strong { display: block; font-family: var(--mono); font-weight: 800; font-size: 50px; letter-spacing: -.04em; line-height: 1; color: var(--ink); margin: 5px 0; }
-    .city.right strong {
-      display: inline-block; min-width: 72px; text-align: center; color: #fff; padding: 6px 14px; border-radius: 16px;
-      background: linear-gradient(180deg, #3a3a3e, #0b0b0c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 18px rgba(0, 0, 0, .3);
-    }
-    .city strong.long { font-size: 30px; padding: 12px 14px; }
-    .flight-line { flex: 1; display: flex; align-items: center; gap: 6px; }
-    .flight-line span { flex: 1; border-top: 2px dashed rgba(11, 11, 12, .3); }
-    .flight-line svg { width: 22px; height: 22px; fill: var(--ink); transform: rotate(90deg); flex: none; animation: fly 3s ease-in-out infinite; }
-    @keyframes fly { 50% { transform: rotate(90deg) translateY(-5px); } }
+.suggestions div:last-child {
+border-bottom: none;
+}
 
-    .fields { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; padding-top: 18px; border-top: 1px solid var(--line); align-items: start; }
-    .f strong { display: block; font-size: 17px; font-weight: 700; color: var(--ink); margin-top: 4px; overflow-wrap: anywhere; }
-    .f.status strong {
-      display: inline-block; font-size: 10px; letter-spacing: .14em; padding: 5px 10px; margin-top: 2px; border-radius: 999px;
-      color: var(--ink); background: rgba(11, 11, 12, .08); border: 1px solid rgba(11, 11, 12, .15);
-    }
-    .f.status strong::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); margin-right: 6px; vertical-align: 1px; }
+.suggestions div:hover {
+background-color: #f1f3f5;
+}
 
-    #user-assignment { margin: 0 0 16px; font-size: 15px; font-weight: 500; color: var(--ink-2); }
-    .barcode { height: 50px; opacity: .9; }
-    .barcode svg { width: 100%; height: 100%; display: block; }
-    .view-more-btn {
-      margin-top: 18px; padding: 9px 18px; cursor: pointer; font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: .06em;
-      color: var(--ink); border-radius: 999px; border: 1px solid rgba(11, 11, 12, .18);
-      background: linear-gradient(180deg, rgba(255, 255, 255, .8), rgba(255, 255, 255, .35));
-      box-shadow: inset 0 1px 0 #fff, 0 4px 12px rgba(0, 0, 0, .12); transition: transform .15s;
-    }
-    .view-more-btn:active { transform: scale(.96); }
-    .guest-list { display: none; margin-top: 16px; text-align: left; border-top: 1px solid var(--line); padding-top: 14px; }
-    .guest-list.open { display: block; }
-    .guest-list-head { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 8px; text-align: center; }
-    .guest-list ul { list-style: none; margin: 0; padding: 0; }
-    .guest-list li { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; padding: 9px 12px; border-radius: 12px; margin-bottom: 2px; }
-    .guest-list li.me { font-weight: 700; background: rgba(11, 11, 12, .09); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7); }
-    .guest-list li .pax { color: var(--muted); font-size: 13px; white-space: nowrap; font-family: var(--mono); }
+/* Seating Assignment Card */
+.seating-card {
+width: 100%;
+max-width: 450px;
+background: #ffffff;
+border: 1px solid #e0e0e0;
+border-radius: 12px;
+padding: 30px 24px;
+text-align: center;
+box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+box-sizing: border-box;
+display: none;
+margin-bottom: 24px;
+}
 
-    /* ---------- Route card ---------- */
-    .map-card {
-      width: 100%; max-width: 440px; margin-bottom: 22px; padding: 16px; display: none;
-      border-radius: 26px; color: var(--ink);
-      background: var(--glass-light);
-      backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
-      border: 1px solid rgba(255, 255, 255, .6);
-      box-shadow: inset 0 1px 0 #fff, 0 30px 55px -14px rgba(0, 0, 0, .7);
-    }
-    .map-title { font-size: 10px; letter-spacing: .28em; text-transform: uppercase; color: var(--ink); font-weight: 700; text-align: center; margin-bottom: 12px; }
-    .map-card svg, .modal-image-container svg { width: 100%; height: auto; display: block; border-radius: 14px; box-shadow: 0 0 0 1px rgba(11, 11, 12, .08); }
-    .map-legend { font-size: 12px; color: var(--muted); margin-top: 12px; text-align: center; }
+.seating-card p {
+margin: 0;
+font-size: 20px;
+font-weight: 500;
+color: #000000;
+letter-spacing: -0.3px;
+}
 
-    /* ---------- Language toggle (same geometry as before) ---------- */
-    .glass-toggle {
-      position: relative; display: flex; align-items: center; width: 140px; height: 34px; padding: 2px;
-      background: var(--glass-dark);
-      backdrop-filter: blur(14px) saturate(160%); -webkit-backdrop-filter: blur(14px) saturate(160%);
-      border: 1px solid rgba(255, 255, 255, .35); border-radius: 20px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 8px 22px rgba(0, 0, 0, .35);
-      user-select: none; -webkit-user-select: none; touch-action: none;
-    }
-    .glass-pill {
-      position: absolute; left: 3px; width: 44px; height: 26px; z-index: 1; cursor: grab;
-      background: linear-gradient(180deg, #ffffff, #d9d9de); border-radius: 14px;
-      box-shadow: inset 0 1px 0 #fff, 0 3px 10px rgba(0, 0, 0, .4), 0 0 14px rgba(255, 255, 255, .3);
-      user-select: none; -webkit-user-select: none;
-    }
-    .glass-pill:active { cursor: grabbing; }
-    .glass-pill.snap-transition { transition: transform .35s cubic-bezier(.3, 1.5, .5, 1); }
-    .toggle-labels-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; z-index: 2; }
-    .toggle-label { flex: 1; text-align: center; font-size: 10px; font-weight: 700; letter-spacing: .5px; color: rgba(255, 255, 255, .75); height: 100%; display: flex; align-items: center; justify-content: center; transition: color .2s ease; pointer-events: none; }
-    .glass-toggle[data-active-lang="EN"] .label-en,
-    .glass-toggle[data-active-lang="BM"] .label-bm,
-    .glass-toggle[data-active-lang="SWK"] .label-swk { color: var(--ink); }
+/* Bottom Control Layout Container */
+.bottom-controls-wrapper {
+display: flex;
+flex-direction: column;
+align-items: center;
+margin: 0 0 16px 0;
+width: 100%;
+max-width: 450px;
+}
 
-    /* ---------- Modals ---------- */
-    .modal {
-      display: none; position: fixed; z-index: 2000; inset: 0; align-items: center; justify-content: center; padding: 16px;
-      background: rgba(0, 0, 0, .55);
-      backdrop-filter: blur(10px) saturate(120%); -webkit-backdrop-filter: blur(10px) saturate(120%);
-    }
-    .modal-content {
-      position: relative; display: flex; flex-direction: column; width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto;
-      padding: 0 26px 26px; border-radius: 28px; color: var(--ink);
-      background: var(--glass-light);
-      backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
-      border: 1px solid rgba(255, 255, 255, .7);
-      box-shadow: inset 0 1px 0 #fff, 0 40px 80px rgba(0, 0, 0, .6);
-    }
-    .modal-content::before {
-      content: ""; display: block; flex: none; height: 7px; margin: 0 -26px 22px;
-      background: repeating-linear-gradient(135deg, var(--ink) 0 10px, transparent 10px 16px, var(--ink) 16px 19px, transparent 19px 26px);
-    }
-    .modal-header-text { text-align: center; margin-bottom: 16px; }
-    .modal-header-text h4 { margin: 0 0 4px; font-size: 22px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
-    .modal-header-text p { margin: 0; font-size: 14px; color: var(--muted); }
-    .modal-image-container { flex: 1; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; }
-    .modal-image-container img { max-width: 100%; max-height: 45vh; object-fit: contain; border-radius: 12px; }
+/* Links Row Layout Container */
+.links-container {
+display: flex;
+align-items: center;
+justify-content: center;
+gap: 10px;
+}
 
-    .help-content h4, .contact-content h4 { margin: 0 0 18px; font-size: 24px; font-weight: 800; letter-spacing: -.02em; text-align: center; color: var(--ink); }
-    .help-flow { list-style: none; counter-reset: step; text-align: left; padding: 0; margin: 0 0 18px; }
-    .help-flow li { counter-increment: step; display: flex; align-items: flex-start; gap: 14px; margin-bottom: 14px; font-size: 15px; color: var(--ink-2); line-height: 1.45; }
-    .help-flow li::before {
-      content: counter(step); flex: none; width: 26px; height: 26px; border-radius: 50%; font-weight: 700; font-size: 13px; color: #fff;
-      display: flex; align-items: center; justify-content: center;
-      background: linear-gradient(180deg, #3a3a3e, #0b0b0c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3);
-    }
-    .case-note { font-size: 13px; color: var(--ink-2); font-weight: 600; background: rgba(11, 11, 12, .06); border: 1px solid var(--line); padding: 10px 12px; border-radius: 12px; margin-bottom: 20px; text-align: center; }
+/* Bullet Dot styling */
+.link-divider {
+font-size: 10px;
+color: #adb5bd;
+user-select: none;
+}
 
-    .contact-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 22px; }
-    .contact-row { display: flex; align-items: center; justify-content: space-between; padding: 13px 18px; border-radius: 16px; background: rgba(255, 255, 255, .55); border: 1px solid rgba(11, 11, 12, .08); box-shadow: inset 0 1px 0 #fff; }
-    .contact-name { font-size: 16px; font-weight: 600; color: var(--ink); }
-    .whatsapp-icon-link { display: flex; align-items: center; justify-content: center; transition: transform .2s; }
-    .whatsapp-icon-link:hover { transform: scale(1.1); }
-    .whatsapp-icon-link svg { width: 32px; height: 32px; fill: #25D366; }
+/* Text Link Buttons */
+.plan-link {
+font-size: 13px;
+color: #6c757d;
+cursor: pointer;
+text-decoration: underline;
+transition: color 0.2s;
+background: none;
+border: none;
+padding: 0;
+}
 
-    .modal-btn-group { display: flex; gap: 12px; width: 100%; }
-    .modal-btn {
-      flex: 1; padding: 14px; border-radius: 16px; font-size: 13px; font-family: var(--sans); font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
-      cursor: pointer; text-align: center; transition: transform .15s, filter .2s;
-    }
-    .modal-btn:active { transform: scale(.97); }
-    .modal-save-btn { border: none; color: #fff; background: linear-gradient(180deg, #3a3a3e, #0b0b0c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 10px 22px rgba(0, 0, 0, .35); }
-    .modal-save-btn:hover { filter: brightness(1.2); }
-    .modal-close-btn { color: var(--ink); background: linear-gradient(180deg, rgba(255, 255, 255, .8), rgba(255, 255, 255, .35)); border: 1px solid rgba(11, 11, 12, .2); box-shadow: inset 0 1px 0 #fff; }
-    .modal-close-btn:hover { background: rgba(255, 255, 255, .95); }
+.plan-link:hover {
+color: #000000;
+}
 
-    /* ---------- Footer ---------- */
-    footer { text-align: center; padding: 22px 20px 6px; font-size: 11px; letter-spacing: .24em; text-transform: uppercase; margin-top: 16px; color: rgba(255, 255, 255, .5); }
-    footer b { display: block; margin-top: 5px; color: #fff; letter-spacing: .14em; font-size: 13px; }
+/* PREMIUM LIQUID-GLASS SLIDER TOGGLE STYLING */
+.glass-toggle {
+position: relative;
+display: flex;
+align-items: center;
+width: 140px; 
+height: 34px;
+background: linear-gradient(135deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.15) 100%);
+backdrop-filter: blur(14px);
+-webkit-backdrop-filter: blur(14px);
+border: 1px solid rgba(255, 255, 255, 0.6);
+border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+border-radius: 20px;
+padding: 2px;
+box-shadow: inset 0 1px 4px rgba(255, 255, 255, 0.4), 0 4px 14px rgba(0, 0, 0, 0.05);
+user-select: none;
+-webkit-user-select: none; 
+box-sizing: border-box;
+touch-action: none; 
+}
 
-    @media (max-width: 480px) {
-      body { justify-content: flex-start; padding-top: 26px; }
-      h2 { font-size: 34px; }
-      .search-container { flex-direction: column; gap: 12px; }
-      button.search-btn { width: 100%; }
-      .suggestions { top: 60px; }
-      .city strong { font-size: 44px; }
-      .ticket-main { padding: 0 22px 20px; }
-      .ticket-bar { margin: 0 -22px 18px; }
-      .ticket-stub { padding: 22px 22px 22px; }
-    }
-    @media (prefers-reduced-motion: reduce) { .ticket, .ticket-main::after, .bg i, .flight-line svg { animation: none; } }
-  </style>
+/* Sliding Dark Fluid Pill Indicator */
+.glass-pill {
+position: absolute;
+left: 3px;
+width: 44px;
+height: 26px;
+background: linear-gradient(180deg, #111111 0%, #000000 100%);
+border-radius: 14px;
+z-index: 1;
+box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+cursor: grab;
+user-select: none;
+-webkit-user-select: none;
+}
+
+.glass-pill:active {
+cursor: grabbing;
+}
+
+.glass-pill.snap-transition {
+transition: transform 0.25s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.glass-toggle::after {
+content: "";
+position: absolute;
+top: 0;
+left: 0;
+right: 0;
+height: 50%;
+background: linear-gradient(to bottom, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0) 100%);
+border-radius: 20px 20px 0 0;
+pointer-events: none;
+z-index: 3;
+}
+
+.toggle-labels-container {
+position: absolute;
+top: 0;
+left: 0;
+width: 100%;
+height: 100%;
+display: flex;
+align-items: center;
+z-index: 2;
+}
+
+.toggle-label {
+flex: 1;
+text-align: center;
+font-size: 10px;
+font-weight: 700;
+letter-spacing: 0.5px;
+color: #555555; 
+height: 100%;
+display: flex;
+align-items: center;
+justify-content: center;
+transition: color 0.2s ease;
+pointer-events: none; 
+}
+
+.glass-toggle[data-active-lang="EN"] .label-en,
+.glass-toggle[data-active-lang="BM"] .label-bm,
+.glass-toggle[data-active-lang="SWK"] .label-swk {
+color: #ffffff; 
+text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+}
+
+/* MODAL WINDOW BASE OVERLAY */
+.modal {
+display: none;
+position: fixed;
+z-index: 2000;
+top: 0;
+left: 0;
+width: 100%;
+height: 100%;
+background-color: rgba(0, 0, 0, 0.4);
+backdrop-filter: blur(4px);
+align-items: center;
+justify-content: center;
+padding: 16px;
+box-sizing: border-box;
+}
+
+.modal-content {
+background-color: #ffffff;
+padding: 24px;
+border-radius: 16px;
+width: 100%;
+max-width: 450px;
+max-height: 90vh;
+box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+position: relative;
+display: flex;
+flex-direction: column;
+box-sizing: border-box;
+}
+
+.modal-header-text {
+text-align: center;
+margin-bottom: 16px;
+}
+
+.modal-header-text h4 {
+margin: 0 0 4px 0;
+font-size: 18px;
+font-weight: 600;
+color: #000000;
+}
+
+.modal-header-text p {
+margin: 0;
+font-size: 15px;
+color: #6c757d;
+}
+
+.modal-image-container {
+flex: 1;
+overflow: hidden;
+display: flex;
+align-items: center;
+justify-content: center;
+margin-bottom: 20px;
+}
+
+.modal-image-container img {
+max-width: 100%;
+max-height: 45vh;
+object-fit: contain;
+border-radius: 8px;
+}
+
+.help-content h4, .contact-content h4 {
+margin: 0 0 16px 0;
+font-size: 20px;
+font-weight: 600;
+text-align: center;
+}
+
+.help-flow {
+text-align: left;
+padding-left: 20px;
+margin: 0 0 20px 0;
+}
+
+.help-flow li {
+margin-bottom: 12px;
+font-size: 15px;
+color: #495057;
+line-height: 1.4;
+}
+
+.case-note {
+font-size: 13px;
+color: #e63946;
+font-weight: 500;
+padding: 8px 12px;
+border-radius: 6px;
+margin-bottom: 20px;
+text-align: center;
+}
+
+.contact-list {
+display: flex;
+flex-direction: column;
+gap: 16px;
+margin-bottom: 24px;
+}
+
+.contact-row {
+display: flex;
+align-items: center;
+justify-content: space-between;
+padding: 12px 16px;
+background-color: #f8f9fa;
+border-radius: 8px;
+border: 1px solid #e9ecef;
+}
+
+.contact-name {
+font-size: 16px;
+font-weight: 500;
+color: #212529;
+}
+
+.whatsapp-icon-link {
+display: flex;
+align-items: center;
+justify-content: center;
+transition: transform 0.2s;
+}
+
+.whatsapp-icon-link:hover {
+transform: scale(1.1);
+}
+
+.whatsapp-icon-link svg {
+width: 32px;
+height: 32px;
+fill: #25D366;
+}
+
+.modal-btn-group {
+display: flex;
+gap: 12px;
+width: 100%;
+}
+
+.modal-btn {
+flex: 1;
+padding: 12px;
+border: none;
+border-radius: 8px;
+font-size: 15px;
+font-weight: 500;
+cursor: pointer;
+transition: background-color 0.2s, color 0.2s;
+text-align: center;
+}
+
+.modal-save-btn {
+background-color: #000000;
+color: #ffffff;
+}
+
+.modal-save-btn:hover {
+background-color: #222222;
+}
+
+.modal-close-btn {
+background-color: #f1f3f5;
+color: #495057;
+}
+
+.modal-close-btn:hover {
+background-color: #e9ecef;
+color: #212529;
+}
+
+.view-more-btn{background:none;border:none;color:#6c757d;font-size:13px;text-decoration:underline;cursor:pointer;margin-top:14px;padding:0}
+.guest-list{display:none;margin-top:14px;text-align:left;border-top:1px solid #f1f3f5;padding-top:12px}
+.guest-list.open{display:block}
+.guest-list-head{font-size:13px;color:#6c757d;margin-bottom:8px;text-align:center}
+.guest-list ul{list-style:none;margin:0;padding:0}
+.guest-list li{display:flex;justify-content:space-between;font-size:15px;padding:6px 0;border-bottom:1px solid #f8f9fa}
+.guest-list li.me{font-weight:600}
+.guest-list li .pax{color:#6c757d;font-size:13px}
+.map-card{width:100%;max-width:450px;background:#fff;border:1px solid #e0e0e0;border-radius:12px;padding:16px;box-sizing:border-box;display:none;margin-bottom:24px}
+.map-card svg,.modal-image-container svg{width:100%;height:auto;display:block}
+.map-legend{font-size:12px;color:#6c757d;margin-top:8px;text-align:center}
+
+@media (max-width: 480px) {
+body {
+justify-content: flex-start;
+padding-top: 30px;
+}
+
+.search-container {
+flex-direction: column;
+gap: 12px;
+}
+
+button.search-btn {
+width: 100%;
+}
+
+.suggestions {
+top: 54px;
+}
+}
+</style>
 </head>
 <body>
-  <div class="bg"><i></i><i></i><i></i></div>
 
-  <div class="search-wrapper">
-    <div style="display: flex; justify-content: center; margin-bottom: 22px;">
-      <div id="lang-toggle" class="glass-toggle" data-active-lang="EN">
-        <div id="glass-pill" class="glass-pill snap-transition" draggable="false"></div>
-        <div class="toggle-labels-container">
-          <span class="toggle-label label-en">EN</span>
-          <span class="toggle-label label-bm">BM</span>
-          <span class="toggle-label label-swk">SWK</span>
-        </div>
-      </div>
-    </div>
+<div class="search-wrapper">
+<div style="display: flex; justify-content: center; margin-bottom: 20px;">
+<div id="lang-toggle" class="glass-toggle" data-active-lang="EN">
+<div id="glass-pill" class="glass-pill snap-transition" draggable="false"></div>
+<div class="toggle-labels-container">
+<span class="toggle-label label-en">EN</span>
+<span class="toggle-label label-bm">BM</span>
+<span class="toggle-label label-swk">SWK</span>
+</div>
+</div>
+</div>
 
-    <div class="header-container">
-      <div class="kicker">
-        <svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
-        <span id="kicker">Seat check-in</span>
-      </div>
-      <h2 id="main-heading">Find Your Seat</h2>
-      <div class="ornament"><i></i></div>
-    </div>
+<div class="header-container">
+<h2 id="main-heading">Find Your Seat</h2>
+</div>
 
-    <div class="search-container">
-      <input type="text" id="search-input" placeholder="Type your name..." autocomplete="off">
-      <div id="suggestions-box" class="suggestions"></div>
-      <button id="find-btn" class="search-btn" onclick="displayUserData()">Find Table</button>
-    </div>
-  </div>
+<div class="search-container">
+<input type="text" id="search-input" placeholder="Type your name..." autocomplete="off">
+<div id="suggestions-box" class="suggestions"></div>
+<button id="find-btn" class="search-btn" onclick="displayUserData()">Find Table</button>
+</div>
+</div>
 
-  <div class="bottom-controls-wrapper">
-    <div class="links-container">
-      <button id="link-help" class="plan-link" onclick="openHelpModal()">How To Use</button>
-      <span class="link-divider">•</span>
-      <button id="link-plan" class="plan-link" onclick="openPlanModal()">Seat Plan</button>
-      <span class="link-divider">•</span>
-      <button id="link-missing" class="plan-link" onclick="openContactModal()">Missing?</button>
-    </div>
-  </div>
+<div class="bottom-controls-wrapper">
+<div class="links-container">
+<button id="link-help" class="plan-link" onclick="openHelpModal()">How To Use</button>
+<span class="link-divider">•</span>
+<button id="link-plan" class="plan-link" onclick="openPlanModal()">Seat Plan</button>
+<span class="link-divider">•</span>
+<button id="link-missing" class="plan-link" onclick="openContactModal()">Missing?</button>
+</div>
+</div>
 
-  <!-- Boarding pass -->
-  <div id="seating-display" class="ticket">
-    <div class="ticket-main">
-      <div class="ticket-bar"></div>
-      <div class="ticket-head">
-        <div class="airline">
-          <svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
-          <span>MALamarFIRA <i>AIR</i></span>
-        </div>
-        <div class="bp" id="t-boarding">BOARDING PASS</div>
-      </div>
+<div id="seating-display" class="seating-card">
+<p id="user-assignment"></p>
+<button id="view-more-btn" class="view-more-btn" onclick="toggleGuestList()"></button>
+<div id="guest-list" class="guest-list"></div>
+</div>
+<div id="map-card" class="map-card">
+<div id="map-container"></div>
+<div id="map-legend" class="map-legend"></div>
+</div>
 
-      <div class="route">
-        <div class="city"><small id="t-from">From</small><strong>ENT</strong><small id="t-entrance">Entrance</small></div>
-        <div class="flight-line">
-          <span></span>
-          <svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
-          <span></span>
-        </div>
-        <div class="city right"><small id="t-to">To</small><strong id="ticket-table">—</strong><small id="t-tablelbl">Table</small></div>
-      </div>
-
-      <div class="fields">
-        <div class="f"><small id="t-guest">Guest</small><strong id="ticket-name">—</strong></div>
-        <div class="f"><small id="t-pax">Pax</small><strong id="ticket-pax">—</strong></div>
-        <div class="f status"><small id="t-status">Status</small><strong id="ticket-status">CONFIRMED</strong></div>
-      </div>
-    </div>
-
-    <div class="ticket-stub">
-      <p id="user-assignment"></p>
-      <div id="ticket-barcode" class="barcode"></div>
-      <button id="view-more-btn" class="view-more-btn" onclick="toggleGuestList()"></button>
-      <div id="guest-list" class="guest-list"></div>
-    </div>
-  </div>
-
-  <!-- Route card -->
-  <div id="map-card" class="map-card">
-    <div class="map-title" id="t-route">Your route</div>
-    <div id="map-container"></div>
-    <div id="map-legend" class="map-legend"></div>
-  </div>
-
-  <div id="plan-modal" class="modal" onclick="closeOutsideModal(event, 'plan-modal')">
-    <div class="modal-content">
-      <div class="modal-header-text">
-        <h4 id="popup-user-name">Guest Plan</h4>
-        <p id="popup-user-table">Please search a name first</p>
-      </div>
-      <div class="modal-image-container">
+<div id="plan-modal" class="modal" onclick="closeOutsideModal(event, 'plan-modal')">
+<div class="modal-content">
+<div class="modal-header-text">
+<h4 id="popup-user-name">Guest Plan</h4>
+<p id="popup-user-table">Please search a name first</p>
+</div>
+<div class="modal-image-container">
         <div id="plan-svg-container" style="width:100%"></div>
+        <div id="plan-svg-container" style="width:100%"></div> 
         <img id="floor-plan-img" src="https://lh3.googleusercontent.com/d/1tTfJmHKl3z7V2oNGvYITpEQqWXvVfGnj" crossorigin="anonymous" alt="Seating Layout Map Blueprint">
-      </div>
+</div>
 
-      <div class="modal-btn-group">
-        <button id="close-plan-btn" class="modal-btn modal-close-btn" onclick="document.getElementById('plan-modal').style.display = 'none'">Close</button>
-        <button id="download-pass-btn" class="modal-btn modal-save-btn" onclick="downloadSeatingPassImage()">Download Pass</button>
-      </div>
-    </div>
-  </div>
+<div class="modal-btn-group">
+<button id="close-plan-btn" class="modal-btn modal-close-btn" onclick="document.getElementById('plan-modal').style.display = 'none'">Close</button>
+<button id="download-pass-btn" class="modal-btn modal-save-btn" onclick="downloadSeatingPassImage()">Download Pass</button>
+</div>
+</div>
+</div>
 
-  <div id="help-modal" class="modal" onclick="closeOutsideModal(event, 'help-modal')">
-    <div class="modal-content help-content">
-      <h4 id="help-title">How to Use</h4>
-      <ol class="help-flow" id="help-steps">
-        <li>Type your name</li>
-        <li>Select from suggestions</li>
-        <li>Click "Find Table"</li>
-        <li>Click "Seat Plan" for layout</li>
-      </ol>
-      <div class="case-note" id="help-note">! Names are not case-sensitive</div>
-      <button id="close-help-btn" class="modal-btn modal-close-btn" onclick="document.getElementById('help-modal').style.display = 'none'">Close</button>
-    </div>
-  </div>
+<div id="help-modal" class="modal" onclick="closeOutsideModal(event, 'help-modal')">
+<div class="modal-content help-content">
+<h4 id="help-title">How to Use</h4>
+<ol class="help-flow" id="help-steps">
+<li>Type your name</li>
+<li>Select from suggestions</li>
+<li>Click "Find Table"</li>
+<li>Click "Seat Plan" for layout</li>
+</ol>
+<div class="case-note" id="help-note">! Names are not case-sensitive</div>
+<button id="close-help-btn" class="modal-btn modal-close-btn" onclick="document.getElementById('help-modal').style.display = 'none'">Close</button>
+</div>
+</div>
 
-  <div id="contact-modal" class="modal" onclick="closeOutsideModal(event, 'contact-modal')">
-    <div class="modal-content contact-content">
-      <h4 id="contact-title">Contact</h4>
+<div id="contact-modal" class="modal" onclick="closeOutsideModal(event, 'contact-modal')">
+<div class="modal-content contact-content">
+<h4 id="contact-title">Contact</h4>
 
-      <div class="contact-list">
-        <div class="contact-row">
-          <span class="contact-name">Akmal</span>
-          <a class="whatsapp-icon-link" href="https://wa.me/601110703042?text=Hi,%20I%20couldn't%20find%20my%20name%20on%20the%20wedding%20list%20#MALamarFIRA" target="_blank" rel="noopener noreferrer" title="Chat with Akmal via WhatsApp">
-            <svg viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.713-1.455L0 24zm6.59-4.846c1.66.986 3.292 1.493 4.907 1.493 5.305 0 9.622-4.305 9.625-9.613.002-2.569-1.002-4.984-2.825-6.809-1.821-1.823-4.24-2.827-6.81-2.829-5.319 0-9.633 4.308-9.636 9.622-.001 1.683.456 3.32 1.32 4.803l-.988 3.606 3.707-.972zm11.45-6.19c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414-.074-.124-.272-.198-.57-.347z"/></svg>
-          </a>
-        </div>
-        <div class="contact-row">
-          <span class="contact-name">Musfirah</span>
-          <a class="whatsapp-icon-link" href="https://wa.me/601125073990?text=Hi,%20I%20couldn't%20find%20my%20name%20on%20the%20wedding%20list%20#MALamarFIRA" target="_blank" rel="noopener noreferrer" title="Chat with Musfirah via WhatsApp">
-            <svg viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.713-1.455L0 24zm6.59-4.846c1.66.986 3.292 1.493 4.907 1.493 5.305 0 9.622-4.305 9.625-9.613.002-2.569-1.002-4.984-2.825-6.809-1.821-1.823-4.24-2.827-6.81-2.829-5.319 0-9.633 4.308-9.636 9.622-.001 1.683.456 3.32 1.32 4.803l-.988 3.606 3.707-.972zm11.45-6.19c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414-.074-.124-.272-.198-.57-.347z"/></svg>
-          </a>
-        </div>
-      </div>
+<div class="contact-list">
+<div class="contact-row">
+<span class="contact-name">Akmal</span>
+<a class="whatsapp-icon-link" href="https://wa.me/601110703042?text=Hi,%20I%20couldn't%20find%20my%20name%20on%20the%20wedding%20list%20#MALamarFIRA" target="_blank" rel="noopener noreferrer" title="Chat with Akmal via WhatsApp">
+<svg viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.713-1.455L0 24zm6.59-4.846c1.66.986 3.292 1.493 4.907 1.493 5.305 0 9.622-4.305 9.625-9.613.002-2.569-1.002-4.984-2.825-6.809-1.821-1.823-4.24-2.827-6.81-2.829-5.319 0-9.633 4.308-9.636 9.622-.001 1.683.456 3.32 1.32 4.803l-.988 3.606 3.707-.972zm11.45-6.19c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414-.074-.124-.272-.198-.57-.347z"/></svg>
+</a>
+</div>
+<div class="contact-row">
+<span class="contact-name">Musfirah</span>
+<a class="whatsapp-icon-link" href="https://wa.me/601125073990?text=Hi,%20I%20couldn't%20find%20my%20name%20on%20the%20wedding%20list%20#MALamarFIRA" target="_blank" rel="noopener noreferrer" title="Chat with Musfirah via WhatsApp">
+<svg viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.713-1.455L0 24zm6.59-4.846c1.66.986 3.292 1.493 4.907 1.493 5.305 0 9.622-4.305 9.625-9.613.002-2.569-1.002-4.984-2.825-6.809-1.821-1.823-4.24-2.827-6.81-2.829-5.319 0-9.633 4.308-9.636 9.622-.001 1.683.456 3.32 1.32 4.803l-.988 3.606 3.707-.972zm11.45-6.19c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414-.074-.124-.272-.198-.57-.347z"/></svg>
+</a>
+</div>
+</div>
 
-      <button id="close-contact-btn" class="modal-btn modal-close-btn" onclick="document.getElementById('contact-modal').style.display = 'none'">Close</button>
-    </div>
-  </div>
+<button id="close-contact-btn" class="modal-btn modal-close-btn" onclick="document.getElementById('contact-modal').style.display = 'none'">Close</button>
+</div>
+</div>
 
-  <script src="script.js"></script>
+<script src="script.js"></script>
 
-  <footer>
-    Made by
-    <b>#MALamarFIRA</b>
-  </footer>
+<footer style="text-align: center; padding: 25px 20px; font-size: 12px; letter-spacing: 1px; margin-top: 30px;">
+<p style="margin: 0; color: #000000;">
+Made by 
+<br><span style="color: var(--gold, #b59410); font-weight: bold;">#MALamarFIRA</span> 
+</p>
+</footer>
 </body>
 </html>
