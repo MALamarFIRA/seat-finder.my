@@ -8,6 +8,9 @@ const SHOW_ROUTE_IN_PASS = false;
 // Shown on the boarding pass
 const EVENT_INFO = { date: "01 MAY 2027", time: "10:00 AM", venue: "Grand Ballroom" };
 
+// "Event Details" link: paste the link to your PDF here (Google Drive: Share > Anyone with the link > Copy link)
+const EVENT_DETAILS_PDF = "PASTE_YOUR_PDF_LINK_HERE";
+
 let dataLoaded = false;
 let allData = { headers: [], rows: [] };
 let layout = null;
@@ -28,6 +31,7 @@ linkHelp: "How To Use",
 closeHelpBtn: "Got it!",
 linkPlan: "Seat Plan",
 linkMissing: "Missing?",
+linkEvent: "Event Details",
 guestPlan: "Guest Plan",
 fallbackStatus: "Please select your name first to find your table.",
 tablePrefix: "You are seated at Table ",
@@ -62,6 +66,7 @@ linkHelp: "Cara Penggunaan",
 closeHelpBtn: "Faham!",
 linkPlan: "Pelan Tempat Duduk",
 linkMissing: "Tiada?",
+linkEvent: "Butiran Majlis",
 guestPlan: "Pelan Tetamu",
 fallbackStatus: "Sila cari nama anda terlebih dahulu untuk melihat meja anda.",
 tablePrefix: "Anda ditempatkan di Meja ",
@@ -96,6 +101,7 @@ linkHelp: "Camne Guna",
 closeHelpBtn: "Faham dah!",
 linkPlan: "Pelan Tempat Dudok",
 linkMissing: "Sikda?",
+linkEvent: "Info Majlis",
 guestPlan: "Pelan Pengunjung",
 fallbackStatus: "Sila carik nama kitak dolok untuk nangga meja.",
 tablePrefix: "Kitak dudok rah Meja ",
@@ -263,6 +269,14 @@ document.getElementById('find-btn').textContent = langPack.findBtn;
 document.getElementById('link-help').textContent = langPack.linkHelp;
 document.getElementById('link-plan').textContent = langPack.linkPlan;
 document.getElementById('link-missing').textContent = langPack.linkMissing;
+const eventLink = document.getElementById('link-event');
+if (eventLink) {
+eventLink.textContent = langPack.linkEvent;
+const ok = /^https?:\/\//i.test(EVENT_DETAILS_PDF);
+eventLink.href = ok ? EVENT_DETAILS_PDF : '#';
+eventLink.style.display = ok ? '' : 'none';                      // hidden until a link is set
+if (eventLink.previousElementSibling) eventLink.previousElementSibling.style.display = ok ? '' : 'none';
+}
 document.getElementById('close-plan-btn').textContent = langPack.closeBtn;
 document.getElementById('download-pass-btn').textContent = langPack.downloadPassBtn;
 document.getElementById('help-title').textContent = langPack.helpTitle;
