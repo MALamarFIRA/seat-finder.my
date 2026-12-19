@@ -5,6 +5,7 @@ const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyVwQL48uk27ApqlWu7
 const SHOW_ROUTE_IN_PLAN_MODAL = false;
 const SHOW_ROUTE_IN_PASS = false;
 
+let dataLoaded = false;
 let allData = { headers: [], rows: [] };
 let layout = null;
 let uniqueNames = [];
@@ -145,10 +146,11 @@ layout = data.layout || null;
 uniqueNames = [...new Set(data.rows.map(row => row[0].toString().trim()))].sort();
 }
 })
-.catch(err => console.error("Error loading Sheet rows securely:", err));
-
-applyLanguageUI();
-setupDraggablePill();
+.catch(err => console.error("Error loading Sheet rows securely:", err))
+.finally(() => {
+dataLoaded = true;
+if (planModal.style.display === 'flex') openPlanModal();   // refresh if guest opened it early
+});
 };
 
 // --- LANGUAGE TOGGLE ---
@@ -278,6 +280,10 @@ popupNameElement.textContent = getDisplayName();
 popupTableElement.textContent = getTableMessage();
 if (hasLayout()) {
 planSvgContainer.innerHTML = buildFloorPlanSVG(state.table, SHOW_ROUTE_IN_PLAN_MODAL && state.table !== null);
+planSvgContainer.style.display = 'block';
+floorPlanImg.style.display = 'none';
+} else if (!dataLoaded) {
+planSvgContainer.innerHTML = '<p style="text-align:center;color:#6c757d;padding:40px 0">Loading…</p>';
 planSvgContainer.style.display = 'block';
 floorPlanImg.style.display = 'none';
 } else {
@@ -716,6 +722,7 @@ document.body.appendChild(o);
 }
 
 async function downloadSeatingPassImage() {
+if (!dataLoaded) { alert("Still loading, please try again in a moment."); return; }
 const langPack = textLibrary[currentLang];
 
 if (hasLayout()) {
