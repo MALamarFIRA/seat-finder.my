@@ -6,7 +6,7 @@ const SHOW_ROUTE_IN_PLAN_MODAL = true;
 const SHOW_ROUTE_IN_PASS = false;
 
 // Shown on the boarding pass
-const EVENT_INFO = { date: "01 MAY 2027", time: "10:00 AM", venue: "Grand Ballroom" };
+const EVENT_INFO = { date: "01 MAY 2027", time: "10:00 AM", venue: "Grand Ballroom Eastwood Valley Golf & Country Club, Miri, Sarawak" };
 
 let dataLoaded = false;
 let allData = { headers: [], rows: [] };
@@ -421,7 +421,7 @@ tName.textContent = state.guestName || '';
 tableIconBox.innerHTML = tableIconSVG(state.table);
 tPax.textContent = state.pax;
 tPaxUnit.textContent = textLibrary[currentLang].paxUnit;
-document.getElementById('t-code').textContent = ('MF' + String(state.table || '') + ' ' + String(state.guestName || '')).toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 28);
+document.getElementById('t-code').textContent = ('TABLE ' + String(state.table || '') + ' ' + String(state.guestName || '')).toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 28);
 const hasGuests = state.guests.length > 0;
 viewMoreBtn.style.display = hasGuests ? 'block' : 'none';
 guestListBox.classList.toggle('open', hasGuests && guestListOpen);
