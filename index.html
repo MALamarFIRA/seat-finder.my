@@ -133,9 +133,10 @@ body {
 .suggestions div:hover, .suggestions div:active { background: rgba(120,160,230,.14); }
 
 /* ---------- links ---------- */
-.links-container { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 22px; flex-wrap: wrap; }
-.link-divider { font-size: 9px; color: #b8bec8; }
-.plan-link { display: inline-block; font-family: inherit; line-height: 1.4; background: none; border: none; padding: 4px 2px; font-size: 13px; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+/* always one row; a long label wraps onto two lines inside its own spot */
+.links-container { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 22px; flex-wrap: nowrap; }
+.link-divider { font-size: 9px; color: #b8bec8; flex-shrink: 0; }
+.plan-link { flex: 0 1 auto; min-width: 0; text-align: center; font-family: inherit; line-height: 1.3; background: none; border: none; padding: 4px 2px; font-size: 13px; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .plan-link:hover { color: var(--ink); }
 
 /* ---------- boarding pass ---------- */
@@ -275,8 +276,9 @@ footer span { color: var(--gold); font-weight: 700; }
 
 /* ---------- screen sizes ---------- */
 @media (max-width: 480px) {
-  .links-container { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; justify-items: center; }
-  .link-divider { display: none !important; }
+  .links-container { gap: 7px; }
+  .plan-link { font-size: 12.5px; }
+  .link-divider { font-size: 7px; }
   .search-container { flex-direction: column; }
   .search-btn { width: 100%; }
   .t-top { padding: 16px 16px 14px; }
@@ -471,6 +473,6 @@ footer span { color: var(--gold); font-weight: 700; }
 
 <footer>Made by<br><span>#MALamarFIRA</span></footer>
 
-<script src="script.js"></script>
+<script src="script.js?v=3"></script>
 </body>
 </html>
