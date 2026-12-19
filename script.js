@@ -421,7 +421,7 @@ tName.textContent = state.guestName || '';
 tableIconBox.innerHTML = tableIconSVG(state.table);
 tPax.textContent = state.pax;
 tPaxUnit.textContent = textLibrary[currentLang].paxUnit;
-document.getElementById('t-code').textContent = ('TABLE ' + String(state.table || '') + ' ' + String(state.guestName || '')).toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 28);
+document.getElementById('t-code').textContent = ('TABLE ' + String(state.table || '') + ' ' + String(state.guestName || '')).toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 36);
 const hasGuests = state.guests.length > 0;
 viewMoreBtn.style.display = hasGuests ? 'block' : 'none';
 guestListBox.classList.toggle('open', hasGuests && guestListOpen);
@@ -748,9 +748,15 @@ out.push(pts[pts.length - 1]);
 return out;
 }
 
-// --- DOWNLOAD PASS ---
+// --- DOWNLOAD PASS (draws the same boarding pass as on screen, without the walking person) ---
+const PLANE_PATH = "M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z";
+const HEART_PATH = "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z";
+const SANS = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+const MONO = 'ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace';
+
 function loadSvgImage(svgString) {
 return new Promise((resolve, reject) => {
+if (!/xmlns=/.test(svgString)) svgString = svgString.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
 const img = new Image();
 img.onload = () => resolve(img);
 img.onerror = reject;
@@ -758,25 +764,182 @@ img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
 });
 }
 
-function drawPass(source, imgWidth, imgHeight) {
+function txt(ctx, text, x, y, font, color, align, spacing) {
+ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = 'alphabetic';
+if ('letterSpacing' in ctx) ctx.letterSpacing = (spacing || 0) + 'px';
+ctx.fillText(text, x, y);
+if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+}
+function wrapLines(ctx, text, font, maxW) {
+ctx.font = font;
+const words = String(text).split(/\s+/), lines = [];
+let line = '';
+words.forEach(w => {
+const test = line ? line + ' ' + w : w;
+if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+});
+if (line) lines.push(line);
+return lines;
+}
+function rrect(ctx, x, y, w, h, r) {
+ctx.beginPath();
+ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function icon(ctx, path, x, y, size, color, rotateDeg) {
+ctx.save(); ctx.translate(x, y);
+if (rotateDeg) { ctx.translate(size / 2, size / 2); ctx.rotate(rotateDeg * Math.PI / 180); ctx.translate(-size / 2, -size / 2); }
+ctx.scale(size / 24, size / 24); ctx.fillStyle = color; ctx.fill(new Path2D(path)); ctx.restore();
+}
+// Ticket outline with half-circle notches at the tear line
+function ticketPath(ctx, x, y, w, h, r, tearY, n) {
+ctx.beginPath();
+ctx.moveTo(x + r, y);
+ctx.arcTo(x + w, y, x + w, y + h, r);
+ctx.lineTo(x + w, tearY - n);
+ctx.arc(x + w, tearY, n, -Math.PI / 2, Math.PI / 2, true);
+ctx.arcTo(x + w, y + h, x, y + h, r);
+ctx.arcTo(x, y + h, x, y, r);
+ctx.lineTo(x, tearY + n);
+ctx.arc(x, tearY, n, Math.PI / 2, -Math.PI / 2, true);
+ctx.arcTo(x, y, x + w, y, r);
+ctx.closePath();
+}
+
+async function buildPassCanvas() {
+const lp = textLibrary[currentLang];
+const S = 2.5;                         // export scale (480 wide -> 1200 px)
+const W = 480, X = 20, TW = 440, P = 22; // page width, ticket x, ticket width, inner padding
+const inner = TW - P * 2;
+
+// measure first so the canvas height fits the content
+const probe = document.createElement('canvas').getContext('2d');
+const nameFont = `700 21px ${SANS}`;
+const nameLines = wrapLines(probe, state.guestName || '', nameFont, inner);
+const hasPlan = hasLayout() && state.table !== null && !!findTable(state.table);
+const planW = TW - 32, planH = hasPlan ? planW * layout.h / layout.w : 0;
+
+const top = 20;
+const yName = top + 152;
+const yFields = yName + (nameLines.length - 1) * 26 + 34;
+const ySeat = yFields + 44;
+const seatH = 150;
+const tearY = ySeat + seatH + 26;
+const yPlan = tearY + 22;
+const yBar = yPlan + (hasPlan ? planH + 22 : 6);
+const ticketBottom = yBar + 70;
+const H = ticketBottom + 56;
+
 const canvas = document.createElement('canvas');
+canvas.width = W * S; canvas.height = Math.ceil(H * S);
 const ctx = canvas.getContext('2d');
-canvas.width = imgWidth;
-canvas.height = imgHeight + 160;
+ctx.scale(S, S);
 
-ctx.fillStyle = '#ffffff';
-ctx.fillRect(0, 0, canvas.width, canvas.height);
-ctx.fillStyle = '#000000';
-ctx.textAlign = 'center';
-ctx.font = 'bold ' + Math.max(24, Math.floor(canvas.width * 0.035)) + 'px sans-serif';
-ctx.fillText(getDisplayName(), canvas.width / 2, 60);
+// background: pastel blue -> lilac -> pink, with soft blobs
+const bg = ctx.createLinearGradient(0, 0, W * 0.4, H);
+bg.addColorStop(0, '#eaf2fd'); bg.addColorStop(0.5, '#f3f1fa'); bg.addColorStop(1, '#fcedf3');
+ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+[[40, 40, 260, 'rgba(169,203,245,.55)'], [W - 30, H - 40, 260, 'rgba(247,188,208,.55)'], [W * 0.8, H * 0.45, 200, 'rgba(201,216,255,.40)']].forEach(([cx, cy, r, c]) => {
+const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+g.addColorStop(0, c); g.addColorStop(1, 'rgba(255,255,255,0)');
+ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+});
 
-ctx.fillStyle = '#6c757d';
-ctx.font = '500 ' + Math.max(18, Math.floor(canvas.width * 0.026)) + 'px sans-serif';
-ctx.fillText(getTableMessage(), canvas.width / 2, 110);
-ctx.drawImage(source, 0, 160, imgWidth, imgHeight);
+// ticket body
+ctx.save();
+ctx.shadowColor = 'rgba(31,38,56,.14)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 14;
+ticketPath(ctx, X, top, TW, ticketBottom - top, 24, tearY, 13);
+ctx.fillStyle = 'rgba(255,255,255,.80)'; ctx.fill();
+ctx.restore();
+ticketPath(ctx, X, top, TW, ticketBottom - top, 24, tearY, 13);
+ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1.2; ctx.stroke();
 
-const fileName = 'Seating_Pass_' + getDisplayName().replace(/[^a-z0-9]/gi, '_') + '.png';
+const L0 = X + P, R0 = X + TW - P;
+const gold = '#b59410', goldDeep = '#7a6208', ink = '#15171c', muted = '#6b7280', faint = '#9aa1ad', pink = '#e8799b';
+
+// header
+icon(ctx, PLANE_PATH, L0, top + 19, 14, gold);
+txt(ctx, lp.boardingPass, L0 + 20, top + 31, `800 11px ${SANS}`, goldDeep, 'left', 2.4);
+const tag = (document.querySelector('.t-tag') || {}).textContent || '';
+txt(ctx, tag, R0, top + 31, `500 11px ${MONO}`, muted, 'right', 1);
+
+// route  MAL ♥ FIRA
+const codes = [...document.querySelectorAll('.t-city .code')].map(e => e.textContent);
+const subs = [...document.querySelectorAll('.t-city .sub')].map(e => e.textContent);
+txt(ctx, codes[0] || 'MAL', L0, top + 84, `800 31px ${SANS}`, ink, 'left', -0.5);
+txt(ctx, codes[1] || 'FIRA', R0, top + 84, `800 31px ${SANS}`, ink, 'right', -0.5);
+txt(ctx, subs[0] || '', L0, top + 103, `400 11.5px ${SANS}`, muted, 'left');
+txt(ctx, subs[1] || '', R0, top + 103, `400 11.5px ${SANS}`, muted, 'right');
+ctx.font = `800 31px ${SANS}`;
+const lx1 = L0 + ctx.measureText(codes[0] || 'MAL').width + 14, lx2 = R0 - ctx.measureText(codes[1] || 'FIRA').width - 14;
+const midX = (lx1 + lx2) / 2, lineY = top + 73;
+ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(232,121,155,.6)'; ctx.lineWidth = 1.5;
+ctx.beginPath(); ctx.moveTo(lx1, lineY); ctx.lineTo(midX - 18, lineY); ctx.moveTo(midX + 18, lineY); ctx.lineTo(lx2, lineY); ctx.stroke(); ctx.restore();
+icon(ctx, HEART_PATH, midX - 12, lineY - 12, 24, pink);
+
+// passenger
+txt(ctx, lp.passenger.toUpperCase(), L0, yName - 26, `700 9.5px ${SANS}`, faint, 'left', 1.6);
+nameLines.forEach((ln, i) => txt(ctx, ln, L0, yName + i * 26, nameFont, ink));
+
+// date / time / venue
+const colW = inner / 3;
+[[lp.date, EVENT_INFO.date], [lp.time, EVENT_INFO.time], [lp.venue, EVENT_INFO.venue]].forEach(([l, v], i) => {
+const cx = L0 + colW * i;
+txt(ctx, l.toUpperCase(), cx, yFields, `700 9.5px ${SANS}`, faint, 'left', 1.6);
+const vl = wrapLines(ctx, v, `600 12.5px ${MONO}`, colW - 8);
+vl.forEach((t, k) => txt(ctx, t, cx, yFields + 18 + k * 15, `600 12.5px ${MONO}`, ink));
+});
+
+// seat row: table icon | pax
+rrect(ctx, L0, ySeat, inner, seatH, 18);
+ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fill();
+ctx.strokeStyle = 'rgba(21,23,28,.06)'; ctx.lineWidth = 1; ctx.stroke();
+const half = inner / 2;
+ctx.fillStyle = 'rgba(21,23,28,.10)'; ctx.fillRect(L0 + half, ySeat + 18, 1, seatH - 36);
+txt(ctx, lp.tableLbl.toUpperCase(), L0 + half / 2, ySeat + 24, `700 9.5px ${SANS}`, faint, 'center', 1.6);
+const tIcon = await loadSvgImage(tableIconSVG(state.table));
+ctx.drawImage(tIcon, L0 + half / 2 - 50, ySeat + 34, 100, 100);
+const px = L0 + half + half / 2;
+txt(ctx, lp.paxLbl.toUpperCase(), px, ySeat + 40, `700 9.5px ${SANS}`, faint, 'center', 1.6);
+txt(ctx, String(state.pax), px, ySeat + 100, `800 54px ${SANS}`, ink, 'center', -2);
+txt(ctx, lp.paxUnit, px, ySeat + 124, `600 12px ${SANS}`, muted, 'center');
+
+// tear line
+ctx.save(); ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(21,23,28,.18)'; ctx.lineWidth = 2;
+ctx.beginPath(); ctx.moveTo(X + 22, tearY); ctx.lineTo(X + TW - 22, tearY); ctx.stroke(); ctx.restore();
+
+// seat plan (still image, no walking person)
+if (hasPlan) {
+const px0 = X + 16;
+rrect(ctx, px0, yPlan, planW, planH, 16);
+ctx.fillStyle = '#ffffff'; ctx.fill();
+const plan = await loadSvgImage(buildFloorPlanSVG(state.table, false, 3));
+ctx.save(); rrect(ctx, px0, yPlan, planW, planH, 16); ctx.clip();
+ctx.drawImage(plan, px0, yPlan, planW, planH);
+ctx.restore();
+}
+
+// barcode
+let bx = L0 + 6;
+const pattern = [2, 2, 1, 3, 3, 1, 1, 4, 2, 1, 1, 2, 3, 2, 1, 1];
+let k = 0, dark = true;
+ctx.fillStyle = 'rgba(21,23,28,.82)';
+while (bx < R0 - 6) {
+const w = pattern[k % pattern.length]; k++;
+if (dark) ctx.fillRect(bx, yBar, Math.min(w, R0 - 6 - bx), 38);
+bx += w; dark = !dark;
+}
+const code = (document.getElementById('t-code') || {}).textContent || '';
+txt(ctx, code, X + TW / 2, yBar + 56, `500 10px ${MONO}`, muted, 'center', 3);
+
+// footer
+txt(ctx, '#MALamarFIRA', W / 2, ticketBottom + 34, `700 11px ${SANS}`, gold, 'center', 1.5);
+
+return canvas;
+}
+
+function savePassCanvas(canvas) {
+const fileName = 'Boarding_Pass_' + getDisplayName().replace(/[^a-z0-9]/gi, '_') + '.png';
 const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
 (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform));
 
@@ -809,34 +972,21 @@ setTimeout(() => URL.revokeObjectURL(url), 5000);
 function showPassOverlay(url) {
 const o = document.createElement('div');
 o.style.cssText = 'position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;box-sizing:border-box';
-o.innerHTML = '<img src="' + url + '" style="max-width:100%;max-height:75vh;border-radius:8px;background:#fff">' +
+o.innerHTML = '<img src="' + url + '" style="max-width:100%;max-height:75vh;border-radius:12px">' +
 '<p style="color:#fff;font-size:14px;text-align:center;margin:14px 0">Press and hold the image, then choose "Save to Photos" / "Download image"</p>' +
-'<button style="padding:10px 28px;border:none;border-radius:8px;font-size:15px">Close</button>';
+'<button style="padding:10px 28px;border:none;border-radius:10px;font-size:15px">Close</button>';
 o.querySelector('button').onclick = () => document.body.removeChild(o);
 document.body.appendChild(o);
 }
 
 async function downloadSeatingPassImage() {
-if (!dataLoaded) { alert(textLibrary[currentLang].loading); return; }
-const langPack = textLibrary[currentLang];
-
-if (hasLayout()) {
+const lp = textLibrary[currentLang];
+if (!dataLoaded) { alert(lp.loading); return; }
+if (state.table === null) { alert(lp.fallbackStatus); return; }   // pass needs a guest
 try {
-const scale = 2;
-const svgString = buildFloorPlanSVG(state.table, SHOW_ROUTE_IN_PASS && state.table !== null, scale);
-const img = await loadSvgImage(svgString);
-drawPass(img, layout.w * scale, layout.h * scale);
+savePassCanvas(await buildPassCanvas());
 } catch (err) {
+console.error(err);
 alert("Could not create the pass. Please take a screenshot instead.");
 }
-return;
-}
-
-// Fallback: old static floor plan image (used until a layout is saved in the admin portal)
-const imgSource = document.getElementById('floor-plan-img');
-if (!imgSource.src || imgSource.src.includes("YOUR_IMAGE_URL_HERE") || imgSource.src.endsWith('/0')) {
-alert(langPack.alertSetUrl);
-return;
-}
-drawPass(imgSource, imgSource.naturalWidth || 800, imgSource.naturalHeight || 600);
 }
