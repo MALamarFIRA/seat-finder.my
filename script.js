@@ -9,7 +9,7 @@ const SHOW_ROUTE_IN_PASS = false;
 const EVENT_INFO = { date: "01 MAY 2027", time: "10:00 AM", venue: "Grand Ballroom" };
 
 // "Event Details" link: paste the link to your PDF here (Google Drive: Share > Anyone with the link > Copy link)
-const EVENT_DETAILS_PDF = "https://drive.google.com/file/d/1JYc-kNqOdwc96-rmJBoVPhq5nfSofaMl/view?usp=sharing";
+const EVENT_DETAILS_PDF = "https://malamarfira.github.io/wedding-details/";
 
 let dataLoaded = false;
 let allData = { headers: [], rows: [] };
