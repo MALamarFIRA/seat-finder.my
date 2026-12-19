@@ -173,8 +173,9 @@ body {
 .t-city .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
 .t-city.right { text-align: right; }
 .t-path { flex: 1; display: flex; align-items: center; gap: 6px; color: var(--gold); }
-.t-path .line { flex: 1; border-top: 1.5px dashed rgba(181,148,16,.55); }
-.t-path svg { width: 18px; height: 18px; fill: var(--gold); }
+.t-path .line { flex: 1; border-top: 1.5px dashed rgba(232,121,155,.55); }
+.t-path .heart { width: 22px; height: 22px; fill: #e8799b; filter: drop-shadow(0 2px 4px rgba(232,121,155,.35)); animation: beat 1.6s ease-in-out infinite; }
+@keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(1); } 45% { transform: scale(1.12); } }
 
 .lbl { font-size: 9.5px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; color: var(--faint); margin-bottom: 3px; }
 .val { font-size: 14px; font-weight: 600; }
@@ -290,7 +291,7 @@ footer span { color: var(--gold); font-weight: 700; }
   .modal-content.wide { padding: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .blob, .ticket.show, .modal-content { animation: none; }
+  .blob, .ticket.show, .modal-content, .t-path .heart { animation: none; }
 }
 </style>
 </head>
@@ -352,11 +353,11 @@ footer span { color: var(--gold); font-weight: 700; }
       </div>
 
       <div class="t-route">
-        <div class="t-city"><div class="code">KUL</div><div class="sub">Kuala Lumpur</div></div>
+        <div class="t-city"><div class="code">MAL</div><div class="sub">Akmal</div></div>
         <div class="t-path"><span class="line"></span>
-          <svg viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(90deg)"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>
+          <svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
           <span class="line"></span></div>
-        <div class="t-city right"><div class="code">MYY</div><div class="sub">Miri</div></div>
+        <div class="t-city right"><div class="code">FIRA</div><div class="sub">Musfirah</div></div>
       </div>
 
       <div class="t-passenger">
